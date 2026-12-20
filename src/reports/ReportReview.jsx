@@ -48,6 +48,9 @@ export function ReportInput({ importer }) {
           </option>
         </select>
       </label>
+      {!importer.cloudEnabled && (
+        <small className="chip">Local processing (no cloud upload)</small>
+      )}
       {cloud ? (
         <label className="notice">
           <input

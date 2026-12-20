@@ -67,6 +67,7 @@ async function ui() {
   const dom = new JSDOM(html, {
     runScripts: "outside-only",
     pretendToBeVisual: true,
+    url: "https://app.invalid/?dev=1",
   });
   const w = dom.window;
   w.scrollTo = () => {};
@@ -88,92 +89,73 @@ async function ui() {
   try {
     w.eval($("script").textContent);
     await tick();
-    // A first visit is empty. Fictional data needs an explicit click.
-    check(/Finish setting up your plan/);
-    assert.equal($(".meal"), null);
+    // A first visit lands on sign-in. Fictional data needs an explicit click.
+    check(/Guest mode/);
+    // No sign-in button in a build without account settings.
+    assert.equal(btn("Sign in"), undefined);
+    check(/Accounts are disabled in this build/);
+    assert.equal($(".pmeal"), null);
     await go("Profile");
     assert.deepEqual(
       ["age", "height", "weight"].map((n) => $(`input[name=${n}]`).value),
       ["", "", ""],
     );
     await go("Today");
+    check(/Finish setting up your plan/);
     await click(btn("Explore with fictional demo data"));
     assert.equal($("aside .chip").textContent, "Demo");
-    const slide = async (h) => {
-      const range = $("#clockPreview");
-      Object.getOwnPropertyDescriptor(
-        w.HTMLInputElement.prototype,
-        "value",
-      ).set.call(range, h);
-      range.dispatchEvent(new w.Event("input", { bubbles: true }));
+    assert.equal(all(".pmeal").length, 4);
+    const pick = async (el, value) => {
+      const proto =
+        el.tagName === "SELECT"
+          ? w.HTMLSelectElement.prototype
+          : w.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
+      el.dispatchEvent(
+        new w.Event(el.tagName === "SELECT" ? "change" : "input", {
+          bubbles: true,
+        }),
+      );
       await tick();
     };
-    await slide(22);
+    await pick($("#clockPreview"), 22);
     assert.equal(w.document.documentElement.dataset.scene, "night");
-    await slide(10);
+    await pick($("#clockPreview"), 10);
     assert.equal(w.document.documentElement.dataset.scene, "sun");
-    check(/Winter walk/);
-    const scene = $('select[aria-label="Weather scene"]');
-    const selectScene = async (name) => {
-      scene.value = name;
-      scene.dispatchEvent(new w.Event("change", { bubbles: true }));
-      await tick();
-    };
     const root = w.document.documentElement;
-    const original = $(".meal").textContent;
-    for (const name of [
-      "sun",
-      "rain",
-      "autumn",
-      "snow",
-      "spring",
-      "mist",
-      "night",
-    ]) {
-      await selectScene(name);
+    const original = $(".pmeal").textContent;
+    for (const name of ["sun", "rain", "snow", "mist", "night"]) {
+      await pick($('select[aria-label="Weather scene"]'), name);
       assert.equal(root.dataset.scene, name);
       assert.equal(all("canvas.weatherFilm").length, 1);
-      assert.equal($(".meal").textContent, original);
-      check(/Winter walk/);
+      assert.equal($(".pmeal").textContent, original);
     }
     await click($(".pause"));
     assert.equal(root.dataset.motion, "off");
     await click($(".pause"));
     assert.equal(root.dataset.motion, "on");
-    await selectScene("auto");
-    await click(btn("Cold morning"));
-    assert.equal(root.dataset.scene, "frost");
-    await click(btn("Cold morning"));
-    await click($("[role=switch]"));
-    assert.equal(root.dataset.scene, "mist");
-    console.log("PASS · Seven scenes, pause, auto and plan isolation");
-    check(/Indoor stroll/);
-    await click(btn("Cold morning"));
-    check(/Cold morning warm-up/);
+    console.log("PASS · Scenes, pause and plan isolation");
     await go("Move");
-    assert.equal(all("details").length, 12);
-    await go("Week plan");
-    assert.equal(all(".days button").length, 7);
-    await click(all(".days button")[2]);
-    const before = $(".budget").textContent;
-    await click($(".shop input"));
-    assert.notEqual($(".budget").textContent, before);
+    check(/Why this today/);
+    await go("Shopping");
+    const remaining = () =>
+      $("[data-total]").parentElement.parentElement.textContent;
+    const before = remaining();
+    await click($('.pitem input[type="checkbox"]'));
+    assert.notEqual(remaining(), before);
     await go("Profile");
     check(/BMI 22.0/);
     await click(btn("Save profile"));
-    assert.equal(all("tbody input").length, 6);
+    await go("Report");
     await click(btn("Safety demo"));
     check(/Please see a doctor soon/);
     await click(btn("Confirm values"));
-    for (const screen of ["Today", "Week plan", "Move"]) {
+    for (const screen of ["Today", "Shopping", "Move"]) {
       await go(screen);
       check(/Please see a doctor soon/);
-      assert(!$(".meal,.move,.shop,details:not(.studio details)"));
+      assert(!$(".pmeal,.pitem"));
     }
     await go("Doctors");
-    assert.equal(all("article").length, 3);
-    await click(btn("Show 3 more samples"));
-    assert.equal(all("article").length, 6);
     await click(btn("Share report"));
     assert.match($("dialog").textContent, /24 hours/);
     await click(btn("Close"));
@@ -186,22 +168,17 @@ async function ui() {
     await tick();
     check(/Six values imported/);
     await go("Today");
-    assert(!$(".meal"), "CSV import needs confirmation");
+    assert(!$(".pmeal"), "CSV import needs confirmation");
     await go("Report");
     await click(btn("Confirm values"));
-    assert.equal(all(".meal").length, 4);
-    await click(btn("Guest", "header"));
-    check(/Guest mode/);
-    // No sign-in button in a build without account settings.
-    assert.equal(btn("Sign in"), undefined);
-    check(/Accounts are disabled in this build/);
-    await click(btn("Continue as Guest"));
-    assert.equal(all(".meal").length, 4);
+    assert.equal(all(".pmeal").length, 4);
     await go("Report");
     const partial = "test,value,unit\nVitamin D,23,ng/mL";
     const upload = $("input[type=file]");
     Object.defineProperty(upload, "files", {
-      value: [{ name: "single.csv", size: partial.length, text: async () => partial }],
+      value: [
+        { name: "single.csv", size: partial.length, text: async () => partial },
+      ],
     });
     upload.dispatchEvent(new w.Event("change", { bubbles: true }));
     await tick();
@@ -210,17 +187,16 @@ async function ui() {
     assert.equal($("tbody input").value, "23");
     await click(btn("Add measurement"));
     assert.equal(all("tbody input").length, 6);
-    assert.equal(all("tbody input").filter(x => x.value === "").length, 5);
+    assert.equal(all("tbody input").filter((x) => x.value === "").length, 5);
     await click(btn("Confirm values"));
-    check(/Partial report/);
-    assert.equal(all(".meal").length, 4);
-    assert.doesNotMatch($("main").textContent, /Glucose in range|Hb missing|B12 missing|Discuss your TSH/);
+    assert.equal(all(".pmeal").length, 4);
     console.log("PASS · Single-result import, expansion and confirmed plan");
     await click(btn("Delete my data", "footer"));
     await click(btn("Delete my data", "dialog"));
+    await go("Profile");
     assert.equal($("[name=age]").value, "");
     await go("Today");
-    assert(!$(".meal"));
+    assert(!$(".pmeal"));
     console.log(
       "PASS · Bundled React screens, toggles, safety gate, CSV upload, sharing and deletion",
     );

@@ -131,7 +131,7 @@ for (const value of [result, cached]) {
   );
 }
 assert.throws(() => priceOptions(result, Date.parse(result.expiresAt)));
-assert.equal(priceLabel(undefined), "Catalogue estimate");
+assert.equal(priceLabel(undefined), "Estimated · catalogue rate");
 const days = atHour(sampleWeather(), "10", false, false);
 const plan = buildPlan(
   { diet: "Veg", goal: "General health" },
@@ -143,7 +143,7 @@ const plan = buildPlan(
 const tomato = shoppingCart(plan, { Tomato: 1234 }).find(
   (x) => x.name === "Tomato",
 );
-assert.equal(tomato.cost, 13);
+assert.equal(tomato.cost, 19);
 for (const bad of [
   { unit: "piece" },
   { commodity: "Banana" },
@@ -214,3 +214,37 @@ assert.ok(logs.some((log) => log.timeout));
 console.log(
   "PASS Pune pricing, cache, failures, redaction, secret reader, SAM scope and shopping",
 );
+
+// Retail pricing, general plans, the guest stash and local .env keys.
+{
+  const { rateFor, mealTotal } = await import("../src/pricing.js");
+  const { takeStash, stash } = await import("../src/guestStash.js");
+  const { createSecretReader } = await import("../aws/api/secrets.js");
+  assert.equal(rateFor({ Tomato: { rate: 20 } }, "Tomato"), 30);
+  assert.equal(mealTotal([2, 3], "Lunch"), 10);
+  assert.equal(mealTotal([2, 3], "Snack"), 5);
+  const days = atHour(sampleWeather(), "10", false, false);
+  const none = Array(6).fill(null);
+  const build = (values, options) =>
+    buildPlan({ diet: "Veg" }, values, days, {}, options).length;
+  assert.equal(build(none, {}), 0);
+  assert.equal(build(none, { general: true }), 7);
+  assert.equal(build([-1, ...none.slice(1)], { general: true }), 0);
+  const kept = new Map();
+  const storage = {
+    setItem: (k, v) => kept.set(k, v),
+    getItem: (k) => kept.get(k) ?? null,
+    removeItem: (k) => kept.delete(k),
+  };
+  const data = { profile: {}, report: { numbers: [] }, options: {} };
+  stash(data, storage);
+  assert.deepEqual(takeStash(storage), data);
+  assert.equal(takeStash(storage), null);
+  const read = createSecretReader(
+    () => assert.fail("Secrets Manager not needed"),
+    Date.now,
+    { USDA_API_KEY: " local " },
+  );
+  assert.deepEqual(await read("USDA_API_KEY"), { USDA_API_KEY: "local" });
+  console.log("PASS retail pricing, general plan, guest stash and local keys");
+}

@@ -1,3 +1,4 @@
+import { rateFor, mealTotal } from "../pricing.js";
 // Regional and seasonal availability of catalogue foods.
 // ILLUSTRATIVE ESTIMATES, not sourced market data. Replace before any real use.
 import { foods } from "../data.js";
@@ -121,16 +122,16 @@ export function applyRegion(
       });
       if (!notes.length) return meal;
       const costs = items.map((n) =>
-        Math.ceil(((prices[n]?.rate ?? foods[n].price) * gramsFor(n)) / 1000),
+        Math.ceil((rateFor(prices, n) * gramsFor(n)) / 1000),
       );
       return {
         ...meal,
         name: title,
         items,
         costs,
-        cost: costs.reduce((a, b) => a + b, 0),
+        cost: mealTotal(costs, meal.key),
         ...(meal.rates && {
-          rates: items.map((n) => prices[n]?.rate ?? foods[n].price),
+          rates: items.map((n) => rateFor(prices, n)),
         }),
         regional: notes.join(" "),
         why: meal.why + " " + notes.join(" "),

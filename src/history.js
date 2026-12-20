@@ -57,7 +57,11 @@ export function selectedProfile({ profile, options }, selected) {
         ([k]) => !["medications", "supplements"].includes(k),
       ),
     ),
-    meals: { exclude, festival },
+    // Accounts store only these two festivals.
+    meals: {
+      exclude,
+      festival: ["lohri", "sankranti"].includes(festival) ? festival : "",
+    },
     budget,
   };
   return Object.fromEntries(

@@ -3,7 +3,7 @@ import { foods } from "./core/src/data.js";
 import { getCity } from "./core/src/planning/cities.js";
 import { seasonOf } from "./core/src/planning/regionalFoods.js";
 import { substituteRules } from "./core/src/planning/substituteRules.js";
-import { callTool } from "./bedrock.js";
+import { callTool, modelId } from "./bedrock.js";
 import { sharedCache } from "./cache.js";
 import {
   eligible,
@@ -72,9 +72,11 @@ export async function substitute({
       substitute: value.substitute,
       recipe,
       reason: value.reason,
-      source: "nova-2-lite",
+      source: "model",
+      modelId: modelId(),
     };
   }
+  let modelError;
   const result = await cache(
     // The model sees what is excluded (through the ingredient list), so it is part of the key.
     [
@@ -87,9 +89,19 @@ export async function substitute({
       "not",
       ...[...banned].sort(),
     ].join("#"),
-    () => callTool(prompt, schema, bedrock),
+    () =>
+      callTool(prompt, schema, {
+        ...bedrock,
+        onError: (name) => (modelError = name),
+      }),
     check,
     { now },
   );
-  return result ?? rules;
+  return (
+    result ?? {
+      ...rules,
+      source: "fallback-rules",
+      modelError: modelError ?? "UnusableOrCoolingDown",
+    }
+  );
 }

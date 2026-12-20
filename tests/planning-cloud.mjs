@@ -54,6 +54,11 @@ const base = "https://api.example/";
 const reply = (data) => async () => ({ ok: true, json: async () => data });
 const get = (data, city = "Pune") =>
   getPrices(city, { base, now, request: reply(data) });
+// Estimates also say why; the reason text is not part of this contract.
+const bare = async (p) => {
+  const { reason: _, ...rest } = await p;
+  return rest;
+};
 const good = mockPrices(now);
 const estimate = {
   prices: {},
@@ -101,8 +106,8 @@ for (const data of [
   withQuote({ ...tomato, marketCount: 0 }),
   withQuote(tomato, "Caviar"),
 ])
-  assert.deepEqual(await get(data), estimate, JSON.stringify(data));
-assert.deepEqual(await get(noCity, "Mumbai"), estimate);
+  assert.deepEqual(await bare(get(data)), estimate, JSON.stringify(data));
+assert.deepEqual(await bare(get(noCity, "Mumbai")), estimate);
 
 const never = () => assert.fail("no request expected");
 for (const [city, options] of [
@@ -132,7 +137,7 @@ for (const [city, options] of [
     },
   ],
 ])
-  assert.deepEqual(await getPrices(city, { now, ...options }), estimate);
+  assert.deepEqual(await bare(getPrices(city, { now, ...options })), estimate);
 
 for (const { prices } of [live, estimate])
   assert.equal(
@@ -962,7 +967,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
     for (const m of plan.flatMap((d) => d.meals))
       assert.equal(
         m.cost,
-        m.costs.reduce((a, b) => a + b, 0),
+        m.costs.reduce((a, b) => a + b, m.key === "Snack" ? 0 : 5),
       );
   }
   // Substitution never introduces a blocked food; without one the original stays.
@@ -1145,7 +1150,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
       ...extra,
     });
   const good = await gen({ inSeason: produce, dish });
-  assert.equal(good.source, "nova-2-lite");
+  assert.equal(good.source, "model");
   assert.equal(good.festival.name, dish.name);
   const unsafe = (change) => ({
     inSeason: produce,
@@ -1211,7 +1216,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
         { cache: createCache({ get: fail, put: fail }) },
       )
     ).source,
-    "nova-2-lite",
+    "model",
   );
   console.log("PASS · Model output is checked, cached and falls back to rules");
 
@@ -1227,10 +1232,10 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
   const made = (
     await post(body, { bedrock: answer({ inSeason: produce, dish }, seen) })
   ).data;
-  assert.equal(made.festival.source, "nova-2-lite");
+  assert.equal(made.festival.source, "model");
   assert.deepEqual(made.festival.recipe.steps, dish.steps);
   assert.equal(made.plan[0].meals[2].name, dish.name);
-  assert.equal(made.seasonal.source, "nova-2-lite");
+  assert.equal(made.seasonal.source, "model");
   // Cauliflower is not in the generated list, so it is swapped out.
   assert(
     !made.plan.some((d) =>
@@ -1283,7 +1288,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
     city: "Pune",
   };
   const rules = (await call(ask)).data;
-  assert.deepEqual([rules.substitute, rules.source], ["Carrot", "rules"]);
+  assert.deepEqual([rules.substitute, rules.source], ["Carrot", "fallback-rules"]);
   const reply = {
     substitute: "Carrot",
     reason: "Carrot works well where spinach was used.",
@@ -1293,7 +1298,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
   };
   const prompts = [];
   const chosen = (await call(ask, { bedrock: answer(reply, prompts) })).data;
-  assert.equal(chosen.source, "nova-2-lite");
+  assert.equal(chosen.source, "model");
   assert.equal(chosen.recipe.prepMinutes, 10);
   assert(!JSON.stringify(prompts).includes("secret"));
   for (const bad of [
@@ -1307,7 +1312,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
         { bedrock: answer(bad) },
       )
     ).data;
-    assert.equal(data.source, "rules");
+    assert.equal(data.source, "fallback-rules");
   }
   const blocked = (
     await call({
@@ -1343,7 +1348,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
   assert(start.groups.length > 1 && head.grams === head.planned);
   assert.equal(
     start.total,
-    all(start).reduce((s, x) => s + x.cost, 0),
+    all(start).reduce((s, x) => s + x.cost, start.staples),
   );
   const { name } = head;
   let q = changeQuantity({}, name, head.grams, { addUnits: 1 });
@@ -1360,7 +1365,7 @@ console.log("PASS · /plan diff is optional, validated and fits the body limit")
   });
   assert.equal(all(stocked).find((x) => x.name === name).grams, 0);
   const bought = all(stocked).find((x) => x.purchased);
-  assert.equal(bought.cost, bought.grams);
+  assert.equal(bought.cost, Math.ceil(bought.grams * 1.5)); // retail markup
   assert.equal(stocked.remaining, stocked.total - bought.cost);
   console.log("PASS · Shopping quantities, pantry deductions and live totals");
 }

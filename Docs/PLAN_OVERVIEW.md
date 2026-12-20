@@ -169,3 +169,7 @@ Read from `origin/feature/ai-health-infrastructure` at `3d07adc`. Prices and saf
 - `GET /prices?city=pune|mumbai|delhi` for Mumbai and Delhi (it filters to Pune district today), echoing `city` in the response. Without a matching `city`, our adapter rejects Mumbai and Delhi prices.
 - `validProfile` (`aws/api/account.js`) accepts only `city: "Pune"`.
 - Her `/plan` validator rejects unknown keys in the body, `profile` and `options`; any new field needs adding there.
+
+## Update 2026-12-20
+
+On `release/winning-roadmap` the planner and main app are merged, by owner request including `/prices` and `/agent` configuration listed above as not ours. See [IMPLEMENTED.md](IMPLEMENTED.md).

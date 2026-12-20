@@ -1,4 +1,4 @@
-// Seasonal foods and a festive recipe from Nova 2 Lite. Sends only city, season, festival and diet.
+// Seasonal foods and a festive recipe from Nova Lite. Sends only city, season, festival and diet.
 import { foods } from "./core/src/data.js";
 import { getCity } from "./core/src/planning/cities.js";
 import {
@@ -6,7 +6,7 @@ import {
   festivalMenus,
 } from "./core/src/planning/festivals.js";
 import { regionFoods } from "./core/src/planning/regionalFoods.js";
-import { callTool } from "./bedrock.js";
+import { callTool, modelId } from "./bedrock.js";
 import { sharedCache } from "./cache.js";
 import {
   eligible,
@@ -124,14 +124,23 @@ export async function generateRegionalAndFestive({
       available,
       inSeason: available.filter((n) => !avoid.has(n)),
       festival: safe,
-      source: "nova-2-lite",
+      source: "model",
+      modelId: modelId(),
     };
   }
+  // Stays unset when a recent failure or rejected answer is being waited out.
+  let modelError;
   const result = await cache(
     ["gen", city.toLowerCase(), season, festival, diet].join("#"),
-    () => callTool(prompt, schema, bedrock),
+    () =>
+      callTool(prompt, schema, {
+        ...bedrock,
+        onError: (name) => (modelError = name),
+      }),
     check,
     { now, storable: (value) => check(value, new Set()) },
   );
-  return result ?? fallback;
+  return (
+    result ?? { ...fallback, modelError: modelError ?? "UnusableOrCoolingDown" }
+  );
 }

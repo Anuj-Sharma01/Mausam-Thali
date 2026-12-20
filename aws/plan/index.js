@@ -72,7 +72,7 @@ const validLocks = (locks) =>
       text(dish.name, 100) &&
       text(dish.why, 1000) &&
       text(dish.ruleId, 60) &&
-      list(dish.items, 8, food) &&
+      list(dish.items, 20, food) &&
       dish.items?.length > 0 &&
       (dish.weights === undefined ||
         (Array.isArray(dish.weights) &&
@@ -132,7 +132,9 @@ function valid(body) {
       "festival",
       "exclude",
       "ranges",
+      "general",
     ]) &&
+    [undefined, true, false].includes(options.general) &&
     list(options.nutritionFoods, 6, food) &&
     list(options.exclude, 10, food) &&
     (options.ranges === undefined ||
@@ -142,7 +144,8 @@ function valid(body) {
     validFestival(options.festival) &&
     Number.isFinite(options.budget ?? 0) &&
     (options.prices === undefined || validPrices(options.prices)) &&
-    assess(values, options.ranges).ready
+    (assess(values, options.ranges).ready ||
+      (options.general === true && values.every((v) => v === null)))
   );
 }
 
@@ -223,6 +226,8 @@ async function plan(body, { evaluate = evaluateHealth, ...deps }) {
           season: seasonOf(days[0].date),
           inSeason: generated.inSeason,
           source: generated.source,
+          modelId: generated.modelId,
+          modelError: generated.modelError,
         },
       }),
     };
@@ -280,7 +285,7 @@ async function swapFood(body, { evaluate = evaluateHealth, ...deps }) {
       recipe: null,
       reason:
         "Substitutions are paused until the health check clears. Ask a clinician.",
-      source: "rules",
+      source: "fallback-rules",
     };
   return substitute({
     food: name,
@@ -337,7 +342,7 @@ export async function route(event, deps = {}) {
     const data = await run(body, deps);
     const source =
       data.source ?? data.festival?.source ?? data.seasonal?.source;
-    trace.source = source === "nova-2-lite" ? source : "fallback-rules";
+    trace.source = source === "model" ? source : "fallback-rules";
     return send(200, data);
   } catch (error) {
     // Never log the request: it carries report values.

@@ -224,7 +224,7 @@ async function bench(name, budget, run, times = 25) {
     plan(request("Pune", { previous }), cached()),
   );
   await bench("POST /plan/substitute, rules", 50, async () =>
-    assert.equal((await post("/plan/substitute", ask())).data.source, "rules"),
+    assert.equal((await post("/plan/substitute", ask())).data.source, "fallback-rules"),
   );
   const burst = (path, body) =>
     Promise.all(
@@ -365,7 +365,7 @@ async function bench(name, budget, run, times = 25) {
   const first = await plan({
     previous: { days: weather, festival: "sankranti" },
   });
-  assert.equal(first.festival.source, "nova-2-lite");
+  assert.equal(first.festival.source, "model");
   assert.equal(bedrock.calls, 1);
   await plan();
   await plan({}, { cache: createCache(shared) });
@@ -419,7 +419,7 @@ async function bench(name, budget, run, times = 25) {
         ...deps,
       })
     ).data;
-  assert.equal((await sub()).source, "nova-2-lite");
+  assert.equal((await sub()).source, "model");
   await sub();
   await sub({}, { cache: createCache(shared) });
   assert.equal(swaps.calls, 1);
@@ -449,7 +449,7 @@ async function bench(name, budget, run, times = 25) {
     assert.equal(planned.data.festival.source, "fallback-rules");
     assert.equal(planned.data.seasonal.source, "fallback-rules");
     const swapped = await post("/plan/substitute", ask(), deps);
-    assert.equal(swapped.data.source, "rules");
+    assert.equal(swapped.data.source, "fallback-rules");
   };
   await fallback({ bedrock: failing("ThrottlingException") });
   await fallback({ bedrock: failing("ServiceUnavailableException") });
@@ -472,13 +472,13 @@ async function bench(name, budget, run, times = 25) {
   });
   const waited = performance.now() - start;
   results.push({ name: "Model timeout", medianMs: Math.round(waited) });
-  assert.equal(slow.data.source, "rules");
+  assert.equal(slow.data.source, "fallback-rules");
   assert(waited > 3900 && waited < 5500, "Model timeout: " + waited);
   const noStore = await post("/plan", request("Pune", { options }), {
     bedrock: model({ inSeason, dish }),
     cache: createCache({ get: down, put: down }),
   });
-  assert.equal(noStore.data.festival.source, "nova-2-lite");
+  assert.equal(noStore.data.festival.source, "model");
   const noSafety = await post("/plan", request("Pune"), { evaluate: down });
   assert.equal(noSafety.data.suppressed, true);
   pass("Model, store and safety-check failures fall back or fail closed");
@@ -524,7 +524,7 @@ async function bench(name, budget, run, times = 25) {
       cache: createCache(dynamoStore("table", sdk)),
     }),
   );
-  assert.equal(planned.data.seasonal.source, "nova-2-lite");
+  assert.equal(planned.data.seasonal.source, "model");
   assert.equal(sent, 4);
   clearInterval(alive);
   pass(
@@ -711,7 +711,7 @@ async function bench(name, budget, run, times = 25) {
   assert.deepEqual(
     seen.map((e) => [e.route, e.statusCode, e.source, e.errorCode]),
     [
-      ["/plan", 200, "nova-2-lite", null],
+      ["/plan", 200, "model", null],
       ["/plan", 200, "fallback-rules", null],
       ["/plan", 400, null, "INVALID_INPUT"],
       ["unknown", 404, null, "NOT_FOUND"],

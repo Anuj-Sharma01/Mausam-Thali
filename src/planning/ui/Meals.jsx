@@ -2,6 +2,8 @@ import { useState } from "react";
 import { foods } from "../../data.js";
 import { allowedFestivals, festivalMenus } from "../festivals.js";
 import { lockKey } from "../replan.js";
+import { Recipes } from "../../Recipes.jsx";
+import { ASSUMPTIONS } from "../../pricing.js";
 import { requestSubstitute } from "./api.js";
 
 const names = Object.keys(foods);
@@ -11,7 +13,10 @@ export const parsePantry = (text) =>
     .map((x) => x.trim().toLowerCase())
     .flatMap((x) => names.filter((n) => n.toLowerCase() === x));
 
-function Substitute({ settings, city, restricted, plan }) {
+export const modelBadge = (x) =>
+  x.source === "model" ? "AI · Nova Lite" : "Rules (no AI)";
+
+function Substitute({ settings, city, safety, plan }) {
   const used = [
     ...new Set(plan.flatMap((d) => d.meals.flatMap((m) => m.items))),
   ];
@@ -31,7 +36,7 @@ function Substitute({ settings, city, restricted, plan }) {
           pantry: parsePantry(pantry),
           profile: settings,
           exclude: settings.exclude,
-          restricted,
+          safety,
           city,
         })),
       });
@@ -70,9 +75,7 @@ function Substitute({ settings, city, restricted, plan }) {
                 ? answer.food + " → " + answer.substitute
                 : "No substitute"}
             </strong>
-            <span className="chip">
-              {answer.source === "nova-2-lite" ? "Nova 2 Lite" : "Rules"}
-            </span>
+            <span className="chip">{modelBadge(answer)}</span>
             <p>{answer.reason}</p>
             {answer.recipe && (
               <ol>
@@ -89,11 +92,14 @@ function Substitute({ settings, city, restricted, plan }) {
 }
 
 export default function Meals({
+  plan,
   result,
   settings,
   update,
   city,
-  restricted,
+  safety,
+  dev,
+  onSwap,
   day,
   setDay,
   date,
@@ -105,7 +111,7 @@ export default function Meals({
   undoHint,
   onUndo,
 }) {
-  const { plan, diff, festival, optimization, seasonal, fetchedAt } = result;
+  const { diff, festival, optimization, seasonal, fetchedAt } = result;
   const locked = plan.reduce(
     (n, d, i) =>
       n +
@@ -173,12 +179,18 @@ export default function Meals({
             Variety score {optimization.varietyScore}/100.
           </p>
         )}
-        <small>
-          Planned: {result.via}
-          {seasonal &&
-            " · seasonal foods from " +
-              (seasonal.source === "nova-2-lite" ? "Nova 2 Lite" : "rules")}
-        </small>
+        <p role="status">
+          <span className="chip">
+            {result.via === "API" ? "Planned by API" : "Planned on this device"}
+          </span>{" "}
+          {seasonal && <span className="chip">{modelBadge(seasonal)}</span>}{" "}
+          {settings.general && <span className="chip">General plan</span>}
+        </p>
+        {settings.general && <small>Not checked against a blood report.</small>}
+        {result.problem && <small>{result.problem}</small>}
+        {dev && seasonal?.modelError && (
+          <small>Model error: {seasonal.modelError}</small>
+        )}
       </section>
 
       {(notice || canUndo || undoHint) && (
@@ -254,12 +266,12 @@ export default function Meals({
             ))}
           </ul>
         )}
-        {plan[day].meals.map((m) => (
+        {plan[day].meals.map((m, slot) => (
           <article key={m.key} className="pmeal">
             <strong>
               {m.key} · {m.name}
             </strong>
-            <span>₹{m.cost}</span>
+            <span>≈ ₹{m.cost} estimated</span>
             <small>{m.items.join(", ")}</small>
             <small>{m.why}</small>
             <button
@@ -270,15 +282,27 @@ export default function Meals({
             >
               {lockKey(date, m.key) in locks ? "Locked" : "Lock meal"}
             </button>
+            {!m.ruleId.startsWith("festival.") &&
+              !(lockKey(date, m.key) in locks) && (
+                <button
+                  type="button"
+                  className="swap"
+                  aria-label={"Swap " + m.key}
+                  onClick={() => onSwap(day, slot)}
+                >
+                  ↻ Swap
+                </button>
+              )}
+            <Recipes
+              key={day + "-" + slot + "-" + m.name}
+              meal={m}
+              slot={day + "-" + slot}
+            />
           </article>
         ))}
+        <small>{ASSUMPTIONS}</small>
       </section>
-      <Substitute
-        settings={settings}
-        city={city}
-        restricted={restricted}
-        plan={plan}
-      />
+      <Substitute settings={settings} city={city} safety={safety} plan={plan} />
     </div>
   );
 }

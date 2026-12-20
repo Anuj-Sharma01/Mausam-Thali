@@ -1,3 +1,4 @@
+import { planStaples, ASSUMPTIONS } from "./pricing.js";
 import { gramsFor } from "./mealRules.js";
 import { foods } from "./data.js";
 export function fmt(i, options) {
@@ -76,7 +77,12 @@ function planText(plan, checked, source, quantities) {
       `[${checked.has(name + ":" + grams) ? "x" : " "}] ${name} / ${foods[name].hi} / ${foods[name].mr} · ${grams} g · ₹${cost}`,
     );
   }
-  lines.push("Total ≈ ₹" + entries.reduce((sum, item) => sum + item.cost, 0));
+  lines.push("Oil, salt and spices ≈ ₹" + planStaples(plan));
+  lines.push(
+    "Total ≈ ₹" +
+      entries.reduce((sum, item) => sum + item.cost, planStaples(plan)),
+    ASSUMPTIONS,
+  );
   return lines.join("\r\n");
 }
 

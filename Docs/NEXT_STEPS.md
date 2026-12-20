@@ -50,3 +50,12 @@
 - [ ] Add `node tests/planning-cloud.mjs` to `npm test`
 - [ ] Reconcile Amla's meal swap and recipe features with pantry substitution
 - [ ] Run `npm test` with both branches' tests, then check the UI by hand
+
+## After the consumer app refactor (2026-12-20)
+
+- [ ] Add the three provider keys to Secrets Manager
+- [ ] Deploy both stacks, then rebuild the site
+- [ ] AWS Support case for the Bedrock `Operation not allowed` block
+- [ ] On the live site: sign up, reload, wait past 30 minutes, sign out
+- [ ] Check the 50% retail markup and ₹5 staples figures against local shop prices
+- [ ] Confirm Foodoscope accepts the `Bearer` header once a key exists

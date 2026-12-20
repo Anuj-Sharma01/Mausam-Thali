@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { planStaples } = require("../src/pricing.js");
 const { buildPlan } = require("../src/planner.js");
 const { sample, foods } = require("../src/data.js");
 const { sampleWeather } = require("../src/services.js");
@@ -53,7 +54,7 @@ for (const diet of ["Veg", "Eggs", "Non-veg"])
           .reduce((s, m) => s + m.cost, 0);
         assert.equal(
           subtotal,
-          shoppingCart(plan).reduce((s, x) => s + x.cost, 0),
+          shoppingCart(plan).reduce((s, x) => s + x.cost, planStaples(plan)),
         );
         assert.equal(
           buildPlan({ diet, goal }, [7, ...sample.slice(1)], days, swaps)

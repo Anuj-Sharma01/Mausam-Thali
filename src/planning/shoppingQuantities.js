@@ -1,3 +1,4 @@
+import { rateFor, planStaples } from "../pricing.js";
 // Editable shopping list on top of the shared cart. Pure: the UI keeps the state.
 import { foods } from "../data.js";
 import { gramsFor } from "../mealRules.js";
@@ -44,21 +45,22 @@ export function shoppingList(
       pantry: have,
       grams,
       units: Math.round((grams / gramsFor(name)) * 10) / 10,
-      cost: Math.ceil(
-        ((prices[name]?.rate ?? foods[name].price) * grams) / 1000,
-      ),
+      cost: Math.ceil((rateFor(prices, name) * grams) / 1000),
       purchased: bought.has(name),
     };
   });
   const total = (list) => list.reduce((sum, x) => sum + x.cost, 0);
+  // Oil, salt and spices are not list items but are part of the week's cost.
+  const staples = planStaples(plan);
   return {
+    staples,
     groups: [...new Set(Object.values(foods).map((f) => f.category))]
       .map((category) => ({
         category,
         items: items.filter((x) => x.category === category),
       }))
       .filter((g) => g.items.length),
-    total: total(items),
-    remaining: total(items.filter((x) => !x.purchased)),
+    total: total(items) + staples,
+    remaining: total(items.filter((x) => !x.purchased)) + staples,
   };
 }

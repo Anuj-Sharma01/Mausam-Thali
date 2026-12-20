@@ -66,15 +66,19 @@ export function Account() {
         {!user ? (
           <>
             <p>
-              Use the whole planner without an account. Signing in starts a new
-              session; guest data is not transferred.
+              Use the whole planner without an account. If you sign in, what you
+              entered in this tab comes with you, and is saved only if you
+              agree.
             </p>
             <div className="pills">
-              <button className="primary" onClick={() => c.go("Today")}>
+              <button className="primary" onClick={() => c.go("Start")}>
                 Continue as Guest
               </button>
               {configured && (
-                <button disabled={!connected || busy} onClick={() => run(login)}>
+                <button
+                  disabled={!connected || busy}
+                  onClick={() => run(login)}
+                >
                   Sign in / Create account
                 </button>
               )}

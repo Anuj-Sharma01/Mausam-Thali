@@ -9,7 +9,7 @@
     "test": "npm run sync && npm run build && node tests/run.cjs && node tests/studio.mjs && node tests/mandi.mjs && node tests/recipes.mjs && node tests/health.mjs && node tests/partial.mjs && node tests/reports.mjs && node tests/assistant.mjs && node tests/account.mjs",
     "weather": "npm run api",
     "sync": "node scripts/sync.cjs",
-    "api": "npm run sync && node aws/local.cjs"
+    "api": "npm run sync && node aws/plan/sync.cjs && node --env-file-if-exists=.env aws/local.cjs"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",

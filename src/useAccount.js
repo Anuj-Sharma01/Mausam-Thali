@@ -4,6 +4,7 @@ import {
   createLogin,
   authenticate,
   defaults,
+  hasSession,
 } from "./accountAuth.js";
 
 const config = configuration();
@@ -25,7 +26,10 @@ export function useAccount() {
     [connected, setConnected] = useState(
       navigator.onLine !== false && location.protocol !== "file:",
     ),
-    [loading, setLoading] = useState(Boolean(callback));
+    [loading, setLoading] = useState(
+      () => Boolean(callback) || Boolean(config && hasSession()),
+    ),
+    [renewed, renew] = useState(0);
   function clear(message = "") {
     setUser(null);
     reset((n) => n + 1);
@@ -36,7 +40,7 @@ export function useAccount() {
       setConnected(navigator.onLine !== false && location.protocol !== "file:");
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
-    if (callback) {
+    if (callback || (config && hasSession())) {
       const url = callback;
       callback = null;
       (async () => {
@@ -46,8 +50,10 @@ export function useAccount() {
           const active = await authenticate(login, config, url, fetch, () =>
             clear("Session expired. Please sign in again."),
           );
-          setUser(active);
-          reset((n) => n + 1);
+          if (active) {
+            setUser(active);
+            reset((n) => n + 1);
+          }
         } catch {
           clear("Unable to verify sign-in. Guest mode is available.");
         } finally {
@@ -66,10 +72,16 @@ export function useAccount() {
       user.close();
       clear("Session expired. Please sign in again.");
     }
-    function check(e) {
-      if (e.persisted || Date.now() >= user.expires) expire();
+    const due = () => Date.now() >= user.expires - 60000;
+    // Renewing must not remount the app, so only this timer is restarted.
+    const update = () => user.refresh().then(() => renew((n) => n + 1), expire);
+    function check() {
+      if (due()) update();
     }
-    const timer = setTimeout(expire, Math.max(0, user.expires - Date.now()));
+    const timer = setTimeout(
+      update,
+      Math.max(5000, user.expires - 60000 - Date.now()),
+    );
     window.addEventListener("pageshow", check);
     document.addEventListener("visibilitychange", check);
     return () => {
@@ -77,7 +89,7 @@ export function useAccount() {
       window.removeEventListener("pageshow", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [user]);
+  }, [user, renewed]);
   async function login() {
     if (!config || !connected) return "Account service unavailable.";
     const manager = await createLogin(config);

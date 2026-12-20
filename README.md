@@ -19,9 +19,9 @@ A household's food plan has to cope with the day's weather and air, what is in s
 - A re-plan shows **what changed and why**. Meals can be **locked**, and the last change can be **undone**.
 - Allergies, exclusions and safety pauses outrank preferences, budgets, festivals and locks.
 
-The app opens empty. Choose **Explore with fictional demo data** to try it without entering anything; no account is needed.
+The app opens on sign-in, with **Continue as Guest**. Then choose: use a blood report, enter health details, or skip and plan. Add `?dev=1` to the address for fictional demo data, sample reports and diagnostics.
 
-The 3-city planner is at `/#planner`. The main app (lab report, plan studio, assistant, accounts) is the home page.
+There is one planner, for Pune, Mumbai and Delhi. The old `/#planner` page is gone.
 
 ## Architecture
 
@@ -117,8 +117,8 @@ Set `VITE_PLAN_API_BASE` to the planning stack's `ApiBase` before building the s
 ## Honest limitations
 
 - **No real Nova Lite answer has been confirmed**; the live log above shows the fallback. The main app stack is deployed; a full sign-up, the cloud assistant and cloud report processing have not been verified. When the model is not enabled, throttled, slow or wrong, the deterministic rules answer and the response says `fallback-rules` or `rules`.
-- Nova Lite runs in us-east-1, so model requests are processed outside India. Responses still label its answers `nova-2-lite`.
-- The planner views use demo inputs and one "health restriction" checkbox, not the main app's report and health screens. The checkbox pauses the plan.
+- Nova Lite runs in us-east-1, so model requests are processed outside India.
+- Meal costs are estimates for one person. Live mandi rates (Pune only) are wholesale, so 50% is added; each cooked meal adds ₹5 for oil, salt and spices. Both figures are assumptions in `src/pricing.js`.
 - Undo goes back one step within a city. Locks and undo are not saved across a reload.
 - `POST /plan` exists in both stacks. Only the main stack's version uses USDA evidence for swaps.
 - No household size, cooking time or leftovers planning.
@@ -126,7 +126,7 @@ Set `VITE_PLAN_API_BASE` to the planning stack's `ApiBase` before building the s
 
 ## Start here
 
-Double-click Mausam-Thali-Offline.html for a self-contained sample. The opening week is a preconfirmed fictional walkthrough. Use Report to load a different demo, read a fictional PDF, use local OCR for a scan or photo, import a CSV or type six values. Edits require confirmation. Delete my data clears the session, then opens a blank profile. Refresh restores the walkthrough.
+Double-click Mausam-Thali-Offline.html for a self-contained copy that runs on sample weather. It opens empty; `?dev=1` offers fictional data. Delete my data clears the tab.
 
 For development use Node 24 and npm. From the folder containing package.json run these commands.
 
@@ -136,9 +136,9 @@ npm test
 npm run dev
 ```
 
-Open the Vite URL. HTTP mode requests Pune weather from Open-Meteo when no API base is set. Use sample switches back to the demo. The scene selector is visual only. Simulate today and Smoggy day change the planning inputs. Rain, heat and cold can change food choices. A night sky does not change a breakfast that was planned for 8 AM.
+Open the Vite URL. Weather comes from the API, else Open-Meteo, else sample data labelled as sample. Preview hour and Simulate today appear only with `?dev=1`.
 
-For a local API, run npm run api in a second terminal. Put VITE_API_BASE=http://127.0.0.1:8787 in .env.local and restart Vite. In Plan studio open Connected demo, enable fictional data and check the plan. Local storage for this server is a temporary process map. Restarting it clears its cache and decision logs. No cloud credentials required. See [AWS setup](aws/README.md) for deployment.
+For a local API, copy `.env.example` to `.env`, add any provider keys, and run `npm run api`. In a second terminal set `VITE_API_BASE=http://127.0.0.1:8787` in `.env.local` and run `npm run dev`. The local server's cache is in memory and clears on restart. See [AWS setup](aws/README.md) for deployment.
 
 ## Optional accounts and history
 

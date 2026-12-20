@@ -74,7 +74,9 @@ function buildPlan(profile, values, weatherDays, swaps = {}, options = {}) {
   )
     return [];
   const report = assess(values, options.ranges);
-  if (!report.ready || report.serious.length) return [];
+  // A general plan is only for an entirely empty report. Partial or invalid values still stop.
+  const general = options.general === true && values.every((v) => v === null);
+  if ((!report.ready && !general) || report.serious.length) return [];
   const safety = evaluateHealth(profile.health, profile.diet, options.exclude);
   if (safety.paused) return [];
   const rules = {

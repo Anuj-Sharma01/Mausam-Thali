@@ -1,11 +1,16 @@
-import {
-  UserManager,
-  WebStorageStateStore,
-  InMemoryWebStorage,
-  Log,
-} from "oidc-client-ts";
+import { UserManager, WebStorageStateStore, Log } from "oidc-client-ts";
 import { API_BASE } from "./services.js";
 
+const USER_PREFIX = "mausam.oidc.";
+export function hasSession(storage) {
+  try {
+    return Object.keys(storage ?? globalThis.sessionStorage ?? {}).some((k) =>
+      k.startsWith(USER_PREFIX),
+    );
+  } catch {
+    return false;
+  }
+}
 export const defaults = { history: false, reports: false, ai: false };
 export function configuration(
   env = {
@@ -62,7 +67,11 @@ export async function createLogin(config) {
     response_type: "code",
     scope: "openid email",
     disablePKCE: false,
-    userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
+    // Tab-scoped: survives a reload, gone when the tab closes.
+    userStore: new WebStorageStateStore({
+      store: window.sessionStorage,
+      prefix: USER_PREFIX,
+    }),
     stateStore: new WebStorageStateStore({
       store: window.sessionStorage,
       prefix: "mausam.pkce.",
@@ -84,6 +93,7 @@ export async function createLogin(config) {
   await manager.clearStaleState();
   return manager;
 }
+// A url completes a sign-in. Without one the stored session is restored.
 export async function authenticate(
   manager,
   config,
@@ -98,20 +108,43 @@ export async function authenticate(
     abort.abort();
     void manager.removeUser().catch(() => {});
   }
+  const usable = (u) =>
+    u?.access_token &&
+    Number.isFinite(u.expires_at) &&
+    u.expires_at * 1000 > Date.now();
+  let renewing;
+  // Uses the refresh token. A failure ends the session.
+  function refresh() {
+    renewing ??= Promise.resolve()
+      .then(() => manager.signinSilent())
+      .then((next) => {
+        if (abort.signal.aborted || !usable(next)) throw Error();
+        user = next;
+      })
+      .catch((error) => {
+        close();
+        throw error;
+      })
+      .finally(() => {
+        renewing = null;
+      });
+    return renewing;
+  }
   try {
-    user = await manager.signinRedirectCallback(url);
-    if (
-      !user?.access_token ||
-      !Number.isFinite(user.expires_at) ||
-      user.expires_at * 1000 <= Date.now()
-    )
-      throw Error();
+    if (url) user = await manager.signinRedirectCallback(url);
+    else {
+      user = await manager.getUser();
+      if (!user) return null;
+      if (!usable(user)) await refresh();
+    }
+    if (!usable(user)) throw Error();
     const token = () => {
       if (!user || user.expires_at * 1000 <= Date.now()) throw Error();
       return user.access_token;
     };
     async function api(path, method = "GET", data, session) {
       if (!path.startsWith("/") || path.startsWith("//")) throw Error();
+      if (user && !usable(user)) await refresh();
       const res = await request(config.api + path, {
         method,
         headers: {
@@ -141,11 +174,13 @@ export async function authenticate(
     }
     const consent = await api("/consent");
     if (!isConsent(consent)) throw Error();
-    const expires = user.expires_at * 1000;
     return {
       api,
       token,
-      expires,
+      refresh,
+      get expires() {
+        return user ? user.expires_at * 1000 : 0;
+      },
       consent,
       close,
       async logout() {
@@ -167,7 +202,8 @@ export async function authenticate(
       },
     };
   } catch {
-    close();
+    // A restore that failed only for lack of network keeps the stored session.
+    if (url) close();
     throw Error("Sign-in could not be verified.");
   }
 }

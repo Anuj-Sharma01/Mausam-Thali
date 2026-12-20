@@ -284,3 +284,44 @@ await assert.rejects(
   }),
 );
 assert(cleared >= 4);
+
+// A reload restores the stored session, renews an expired one and clears a dead one.
+const stored = { access_token: "old", expires_at: 1 };
+let renewals = 0;
+const restoring = {
+  getUser: async () => stored,
+  signinSilent: async () => {
+    renewals++;
+    return { access_token: "new", expires_at: claims.exp };
+  },
+  removeUser: async () => {
+    cleared++;
+  },
+};
+const restored = await authenticate(restoring, config, null, response);
+assert.equal(restored.token(), "new");
+assert.equal(renewals, 1);
+assert.equal(
+  await authenticate(
+    { ...restoring, getUser: async () => null },
+    config,
+    null,
+    response,
+  ),
+  null,
+);
+const before = cleared;
+await assert.rejects(
+  authenticate(
+    {
+      ...restoring,
+      signinSilent: async () => {
+        throw Error();
+      },
+    },
+    config,
+    null,
+    response,
+  ),
+);
+assert(cleared > before);

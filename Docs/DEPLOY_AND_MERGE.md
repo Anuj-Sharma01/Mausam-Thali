@@ -5,8 +5,11 @@ State on 2026-12-20: the planning stack answers at `https://9u1ao8c42c.execute-a
 ## Before you deploy
 
 - **The API has no login.** `/weather`, `/plan` and `/plan/substitute` are public. `/plan` can call Bedrock, which costs money. The stack limits it to 5 requests a second (burst 10). Set an AWS Budgets alert first, and delete the stack when the demo is over (`sam delete --stack-name mausam-thali-planning --region ap-south-1`).
-- Nova 2 Lite uses a global inference profile: requests may be processed outside India. No health values are sent to it.
-- You need AWS CLI v2 and SAM CLI, signed in (`aws sts get-caller-identity`), and access to Amazon Nova 2 Lite in the Bedrock console.
+- Nova Lite (`amazon.nova-lite-v1:0`) runs in us-east-1: requests are processed outside India. No health values are sent to the model.
+- **Deploy both stacks before rebuilding the site.** An old planner rejects general (no report) plans, and the app then plans on the device.
+- For the main stack pass `ModelId=amazon.nova-lite-v1:0 BedrockRegion=us-east-1` explicitly: an existing stack keeps its previous parameter values.
+- Put `MANDI_KEY`, `USDA_API_KEY` and `FOODOSCOPE_API_KEY` in the secret `mausam-thali/api-keys`.
+- You need AWS CLI v2 and SAM CLI, signed in (`aws sts get-caller-identity`), and access to Amazon Nova Lite in the Bedrock console.
 
 ## Deploy the backend (ap-south-1)
 
@@ -24,8 +27,8 @@ sam deploy --guided --stack-name mausam-thali-planning --region ap-south-1
 | SAM parameter | Value |
 | --- | --- |
 | `WebOrigin` | The exact site origin, such as `https://main.d123.amplifyapp.com`, no trailing slash. The default is `http://localhost:5173`. |
-| `PricesApiUrl` | Base URL that serves `GET /prices`. Empty means catalogue estimates. |
-| `BedrockModelId` | Keep `global.amazon.nova-2-lite-v1:0`. It sets the Lambda's `BEDROCK_MODEL_ID`. |
+| `PricesApiUrl` | The main stack's `ApiBase`, which serves `GET /prices`. Empty means estimates. |
+| `BedrockModelId` | Keep `amazon.nova-lite-v1:0`. It sets the Lambda's `BEDROCK_MODEL_ID`. |
 
 ## Smoke checks
 
@@ -47,14 +50,14 @@ curl -s -X POST "$API/plan/substitute" -H "content-type: application/json" \
 rm weather.json plan.json
 ```
 
-Expect three `200` lines, `suppressed false days 7 seasonal nova-2-lite`, and a substitute. `fallback-rules` or `"source":"rules"` means the Bedrock call failed: look for `Bedrock call failed` in the Lambda logs (model access or IAM). Also check that the `Forecasts` table gains items, and that the weather schedule runs after 30 minutes.
+Expect three `200` lines, `suppressed false days 7 seasonal model`, and a substitute. `fallback-rules` means the Bedrock call failed: look for `Bedrock call failed` in the Lambda logs (model access or IAM). Also check that the `Forecasts` table gains items, and that the weather schedule runs after 30 minutes.
 
 ## Deploy the site (Amplify Hosting)
 
 1. Connect the repository and branch. Amplify reads `amplify.yml` (Node 22, `npm ci`, `npm run build`, `dist/`).
 2. Set the environment variable `VITE_PLAN_API_BASE` to `ApiBase`, then build. Vite bakes it in, so a change needs a rebuild.
 3. Redeploy the stack with `WebOrigin` set to the Amplify URL.
-4. Open `/#planner`.
+4. Open the site, continue as guest, skip, and check the plan shows "Planned by API".
 
 No SPA rewrite is needed: the app routes with `#`. If path routes are added later, add a `200 (Rewrite)` rule to `/index.html` under **Hosting → Rewrites and redirects** (a console setting, not part of `amplify.yml`).
 

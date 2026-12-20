@@ -6,6 +6,8 @@ import { useState, useEffect } from "react";
 import { useApp, Link, Warning, specialist, Chip } from "./ui";
 import { labs } from "./data";
 import { findDoctors, shareReport } from "./services";
+import { cities } from "./planning/cities.js";
+import { DEV } from "./dev.js";
 import template from "./template.csv?raw";
 
 export function Profile() {
@@ -69,9 +71,7 @@ export function Profile() {
           </button>
         </p>
       )}
-      <p>
-        For adults aged 20+. BMI is a screening measure. This demo covers Pune.
-      </p>
+      <p>For adults aged 20+. BMI is a screening measure.</p>
       <div className="fields">
         {fields.map(([key, label, a, b]) => (
           <label key={key}>
@@ -87,8 +87,12 @@ export function Profile() {
           </label>
         ))}
         <label>
-          City (demo)
-          <input value="Pune" readOnly />
+          City
+          <select {...bind("city")}>
+            {Object.values(cities).map((c) => (
+              <option key={c.name}>{c.name}</option>
+            ))}
+          </select>
         </label>
         <label>
           Diet
@@ -122,7 +126,7 @@ export function Profile() {
         onChange={(health) => setForm({ ...form, health })}
       />
       <button disabled={tooMany} className="primary">
-        Save profile &amp; review report →
+        Save profile →
       </button>
       <small>
         This edits the current tab. Cloud saving is separate in Account. Check
@@ -166,12 +170,26 @@ export function Report() {
     <div className="stack">
       <section className="card stack">
         <ReportInput importer={importer} />
-        <div className="row">
-          <button disabled={busy} onClick={() => importer.demo()}>
-            Load sample report
-          </button>
-          <small>Only demo buttons insert fictional values.</small>
-        </div>
+        {DEV && (
+          <div className="pills">
+            <button disabled={busy} onClick={() => importer.demo()}>
+              Load sample report
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => importer.demo([14, 32, 420, 88, 91, 2.2])}
+            >
+              In-range demo
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => importer.demo([7, 16, 380, 195, 215, 2.5])}
+            >
+              Safety demo
+            </button>
+            <small>Only demo buttons insert fictional values.</small>
+          </div>
+        )}
         <div className="row">
           <a
             download="winter.csv"
@@ -179,18 +197,6 @@ export function Report() {
           >
             CSV template ↓
           </a>
-          <button
-            disabled={busy}
-            onClick={() => importer.demo([14, 32, 420, 88, 91, 2.2])}
-          >
-            In-range demo
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => importer.demo([7, 16, 380, 195, 215, 2.5])}
-          >
-            Safety demo
-          </button>
         </div>
         {message && <span role="status">{message}</span>}
       </section>
@@ -433,37 +439,39 @@ export function Doctors() {
             <Link to="Report">Confirm report before sharing</Link>
           )}
         </div>
-        <section className="card">
-          <h2>Pune clinics</h2>
-          <p className="small">
-            Fictional examples in no particular order. Distances and calls are
-            simulated. Verify credentials, registration and reviews yourself.
-            Listings are informational and are not endorsements.
-          </p>
-          {clinics.slice(0, all ? 6 : 3).map((d) => (
-            <article key={d.name} className="strip">
-              <span className="tag">Sample, fictional · {d.km} km</span>
-              <h3>{d.name}</h3>
-              <div className="row">
-                <small>{d.type}</small>
-                <button
-                  aria-label={"Sample call to " + d.name}
-                  onClick={() =>
-                    setModal({
-                      title: "Sample call",
-                      body: "This fictional clinic has no working phone number.",
-                    })
-                  }
-                >
-                  Call
-                </button>
-              </div>
-            </article>
-          ))}
-          <button className="link" onClick={() => setAll(!all)}>
-            {all ? "Show fewer" : "Show 3 more samples"}
-          </button>
-        </section>
+        {DEV && (
+          <section className="card">
+            <h2>Pune clinics</h2>
+            <p className="small">
+              Fictional examples in no particular order. Distances and calls are
+              simulated. Verify credentials, registration and reviews yourself.
+              Listings are informational and are not endorsements.
+            </p>
+            {clinics.slice(0, all ? 6 : 3).map((d) => (
+              <article key={d.name} className="strip">
+                <span className="tag">Sample, fictional · {d.km} km</span>
+                <h3>{d.name}</h3>
+                <div className="row">
+                  <small>{d.type}</small>
+                  <button
+                    aria-label={"Sample call to " + d.name}
+                    onClick={() =>
+                      setModal({
+                        title: "Sample call",
+                        body: "This fictional clinic has no working phone number.",
+                      })
+                    }
+                  >
+                    Call
+                  </button>
+                </div>
+              </article>
+            ))}
+            <button className="link" onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : "Show 3 more samples"}
+            </button>
+          </section>
+        )}
       </div>
     </>
   );

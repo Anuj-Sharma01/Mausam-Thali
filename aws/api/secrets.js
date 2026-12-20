@@ -10,7 +10,11 @@ async function retrieve(id) {
   });
 }
 
-export function createSecretReader(read = retrieve, now = Date.now) {
+export function createSecretReader(
+  read = retrieve,
+  now = Date.now,
+  env = process.env,
+) {
   const id = process.env.SECRET_ID || "mausam-thali/api-keys";
   let cached,
     expiresAt = 0;
@@ -18,6 +22,9 @@ export function createSecretReader(read = retrieve, now = Date.now) {
   return async (field = "MANDI_KEY") => {
     if (!["MANDI_KEY", "USDA_API_KEY", "FOODOSCOPE_API_KEY"].includes(field))
       throw Error("Unknown credential");
+    // Local runs keep keys in .env; Lambda has none set and uses Secrets Manager.
+    const local = env[field]?.trim();
+    if (local) return Object.freeze({ [field]: local });
     if (!cached || now() >= expiresAt) {
       pending ??= Promise.resolve()
         .then(() => read(id))

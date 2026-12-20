@@ -177,7 +177,7 @@ Not wired into the app or any Lambda yet. No shared files changed.
 | Budget, festivals, plan diff | `src/adapt.js` |
 | Weather classification and scenes | `src/conditions.js`, `src/Seasons.jsx`, `src/WeatherCanvas.jsx`, `src/weatherEngine.js` |
 | Shopping list | `src/shopping.js` |
-| App shell and screens | `src/main.jsx`, `src/Plans.jsx`, `src/Studio.jsx` |
+| App shell and screens | `src/main.jsx`, `src/Start.jsx`, `src/Studio.jsx`, `src/planning/ui/` |
 | Cloud | `aws/template.yaml`, `aws/local.cjs`, `scripts/sync.cjs` |
 
 ## Test status
@@ -194,3 +194,25 @@ Not run: Python browser tests (`tests/*.py`), any AWS deployment, the DynamoDB a
 ## Architecture document (2026-12-20)
 
 `Docs/ARCHITECTURE.md` added and linked from `README.md`. `README.md` and `SUBMISSION.md` no longer say the main stack is undeployed. Documentation only; nothing redeployed.
+
+## Consumer app refactor (2026-12-20, branch `release/winning-roadmap`)
+
+- One flow: sign-in or guest, a three-option start screen, one planner. `Plans.jsx`, `PlanningApp.jsx` and `WeatherScene.jsx` removed.
+- Session survives reload (`sessionStorage` plus refresh); guest details cross the sign-in redirect.
+- Retail price estimate and staples allowance in `src/pricing.js`; every price labelled.
+- `.env` keys for local runs; recipe errors say why; model answers labelled `model` or `fallback-rules`.
+- Demo tools need `?dev=1`.
+- Dropped with the old screens: the routine library, the "suggested outdoor hour", report highlights and tips, the "Use sample weather" button, and Studio's "Check plan with API".
+- Shared files changed (merge risk): `aws/api/{index,secrets,foodProvider}.js`, `aws/template.yaml`, `aws/local.cjs`, `scripts/sync.cjs`, `package.json`, and most of `src/`.
+
+### AWS use
+
+| Service | State |
+| --- | --- |
+| Amplify, API Gateway, Lambda | Live; the site calls both deployed APIs |
+| Cognito, AccountData | Deployed and in the site build; sign-up not tested |
+| DynamoDB, EventBridge | Live |
+| Secrets Manager | Code reads it; secret or food keys missing (live `/recipes` returned 503) |
+| Bedrock | Wired; the account block means rules answer |
+| S3, Textract, ReportJobs, report Lambda | Declared only; off |
+| Duplicates | Two weather Lambdas, two Forecasts tables, two `POST /plan` |

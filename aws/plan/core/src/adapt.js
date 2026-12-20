@@ -1,3 +1,4 @@
+import { rateFor, mealTotal } from "./pricing.js";
 import { eligible } from "./healthSafety.js";
 import { foods } from "./data.js";
 import { gramsFor } from "./mealRules.js";
@@ -90,7 +91,7 @@ export function adapt(
           Number(evidence(x, n, nutrition, now)),
           Number(foods[x].nutrients === foods[n].nutrients),
           Number(Boolean(prices[x]?.date && prices[x].marketCount > 0)),
-          budget ? -((prices[x]?.rate ?? foods[x].price) * gramsFor(x)) : 0,
+          budget ? -(rateFor(prices, x) * gramsFor(x)) : 0,
           -(uses.get(x) ?? 0),
         ];
         available.sort((a, b) => {
@@ -133,14 +134,14 @@ export function adapt(
       };
     }
     const costs = items.map((n) =>
-      Math.ceil(((prices[n]?.rate ?? foods[n].price) * gramsFor(n)) / 1000),
+      Math.ceil((rateFor(prices, n) * gramsFor(n)) / 1000),
     );
     return {
       ...m,
       items,
-      rates: items.map((n) => prices[n]?.rate ?? foods[n].price),
+      rates: items.map((n) => rateFor(prices, n)),
       costs,
-      cost: costs.reduce((a, b) => a + b, 0),
+      cost: mealTotal(costs, m.key),
       ruleId: m.ruleId || "menu." + m.mode,
     };
   }

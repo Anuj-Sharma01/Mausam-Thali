@@ -1,3 +1,4 @@
+import { rateFor, mealTotal } from "./pricing.js";
 import { evaluateHealth, recipeConflict } from "./healthSafety.js";
 import { foods } from "./data.js";
 
@@ -48,7 +49,7 @@ export function recipeCost(recipe, prices = {}) {
   const parts = portions(recipe);
   if (!parts) return null;
   const items = parts.map((p) => p.food);
-  const rates = items.map((n) => prices[n]?.rate ?? foods[n].price);
+  const rates = items.map((n) => rateFor(prices, n));
   const costs = parts.map((p, i) => Math.ceil((p.grams * rates[i]) / 1000));
   return {
     items,
@@ -59,7 +60,10 @@ export function recipeCost(recipe, prices = {}) {
   };
 }
 export function restriction(recipe, diet, options, report, meal, health) {
-  if (!report.complete || report.flagged.length || report.serious.length)
+  if (
+    !options.general &&
+    (!report.complete || report.flagged.length || report.serious.length)
+  )
     return "Your report requires the rule-based plan.";
   if (meal.ruleId.startsWith("festival.") || options.budget > 0)
     return "Keep the festival or budget plan.";
@@ -77,9 +81,11 @@ export function applyRecipes(plan, picks, diet, options, report, health) {
       const recipe = picks[d + "-" + i];
       if (!recipe || restriction(recipe, diet, options, report, meal, health))
         return meal;
+      const priced = recipeCost(recipe, options.prices);
       return {
         ...meal,
-        ...recipeCost(recipe, options.prices),
+        ...priced,
+        cost: mealTotal(priced.costs, meal.key),
         recipe,
         name: recipe.title,
         why: "Foodoscope · one serving · verify ingredients before cooking",

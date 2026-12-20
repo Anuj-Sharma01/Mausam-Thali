@@ -41,6 +41,18 @@ createServer(async (req, res) => {
     }
     const { route } = await import("./api/index.js");
     const url = new URL(req.url, "http://127.0.0.1");
+    // The app plans through the planning stack; everything else is the main stack.
+    if (url.pathname === "/plan" || url.pathname === "/plan/substitute") {
+      process.env.PRICES_API_URL ??= "http://127.0.0.1:8787";
+      const plan = await import("./plan/index.js");
+      const reply = await plan.route({
+        rawPath: url.pathname,
+        requestContext: { http: { method: req.method } },
+        body,
+      });
+      res.writeHead(reply.statusCode, reply.headers);
+      return res.end(reply.body);
+    }
     const response = await route(
       {
         rawPath: url.pathname,

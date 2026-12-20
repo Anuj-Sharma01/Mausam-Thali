@@ -80,46 +80,70 @@ const post = (path, body) =>
     },
     12000,
   );
-const declared = { health: { conditions: ["declared"] } };
-const restrictions = (restricted) =>
-  toSafety({ paused: restricted, blocked: [], holdMovement: restricted });
+// Medicines and supplements never leave the device.
+const shared = (health) =>
+  health &&
+  Object.fromEntries(
+    Object.entries(health).filter(
+      ([k]) => !["medications", "supplements"].includes(k),
+    ),
+  );
 
-export async function requestPlan({ restricted, ...input }) {
-  const { profile, values, days, options, previous, locks } = input;
+export async function requestPlan({ safety, device = {}, ...input }) {
+  const { profile, values, days, swaps, options, previous, locks } = input;
+  if (safety.paused)
+    return {
+      plan: [],
+      suppressed: true,
+      review: safety.reasons,
+      via: "This device",
+    };
+  let problem = "No planning service is configured.";
   if (BASE)
     try {
       const result = await post("/plan", {
         confirmed: true,
-        profile: { ...profile, ...(restricted && declared) },
+        profile: { ...profile, health: shared(profile.health) },
         values,
         days,
+        swaps,
         options,
         ...(previous && { previous }),
         ...(locks && { locks }),
       });
+      // The server only sees part of the health entry, so its plan is checked here too.
       if (
         typeof result.suppressed === "boolean" &&
-        [0, 7].includes(result.plan?.length)
+        [0, 7].includes(result.plan?.length) &&
+        result.plan.every((d) =>
+          d.meals.every((m) => m.items.every((n) => !safety.blocked.has(n))),
+        )
       )
         return { ...result, via: "API" };
-    } catch {
-      // Fall through to the same rules on this device.
+      problem = "The planning service sent an unusable plan.";
+    } catch (error) {
+      problem = "The planning service did not answer.";
+      console.warn(
+        JSON.stringify({ event: "plan", stage: "api", name: error.name }),
+      );
     }
-  const shared = {
+  const local = {
     profile,
     values,
-    options,
+    swaps,
     locks,
-    safety: restrictions(restricted),
+    options: { ...options, nutrition: device.nutrition },
+    safety: toSafety(safety),
   };
+  const prices = device.prices ?? {};
   const result = previous
     ? replan({
-        ...shared,
+        ...local,
         previous,
-        current: { city: profile.city, days, prices: {} },
+        current: { city: profile.city, days, prices },
       })
-    : makePlan({ ...shared, city: profile.city, days });
-  return { ...result, via: "This device" };
+    : makePlan({ ...local, city: profile.city, days, prices });
+  return { ...result, via: "This device", problem };
 }
 
 export async function requestSubstitute({
@@ -127,38 +151,45 @@ export async function requestSubstitute({
   pantry,
   profile,
   exclude,
-  restricted,
+  safety,
   city,
 }) {
+  if (safety.paused)
+    return {
+      substitute: null,
+      recipe: null,
+      reason: "Substitutions are paused until a clinician clears them.",
+      source: "fallback-rules",
+    };
+  const banned = new Set([...exclude, ...safety.blocked]);
   if (BASE)
     try {
       const result = await post("/plan/substitute", {
         food,
         pantry,
         city,
-        safety: restrictions(restricted),
+        safety: toSafety(safety),
         profile: {
           diet: profile.diet,
           exclude,
-          ...(restricted && declared),
+          health: shared(profile.health),
         },
       });
-      if ("substitute" in result) return result;
-    } catch {
-      // Fall through to the rules on this device.
+      if ("substitute" in result && !banned.has(result.substitute))
+        return result;
+    } catch (error) {
+      console.warn(
+        JSON.stringify({ event: "substitute", stage: "api", name: error.name }),
+      );
     }
-  if (restricted)
-    return {
-      substitute: null,
-      recipe: null,
-      reason: "Substitutions are paused until a clinician clears them.",
-      source: "rules",
-    };
-  return substituteRules({
-    food,
-    pantry,
-    diet: profile.diet,
-    banned: new Set(exclude),
-    city,
-  }).result;
+  return {
+    ...substituteRules({
+      food,
+      pantry,
+      diet: profile.diet,
+      banned,
+      city,
+    }).result,
+    source: "fallback-rules",
+  };
 }

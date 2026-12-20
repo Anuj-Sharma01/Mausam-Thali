@@ -1,9 +1,10 @@
 import { getSecrets } from "./secrets.js";
 
 export class FoodError extends Error {
-  constructor(status) {
+  constructor(status, reason) {
     super("Food service unavailable");
     this.status = status;
+    this.reason = reason;
   }
 }
 export function requireData(ok) {
@@ -31,9 +32,10 @@ export async function providerJson(
   try {
     key = (await secrets(field))[field];
   } catch {
-    throw new FoodError(503);
+    throw new FoodError(503, "no_key");
   }
-  if (typeof key !== "string" || !key.trim()) throw new FoodError(503);
+  if (typeof key !== "string" || !key.trim())
+    throw new FoodError(503, "no_key");
   try {
     const headers = usda
       ? { "X-Api-Key": key }
@@ -42,6 +44,7 @@ export async function providerJson(
     if (!res.ok)
       throw new FoodError(
         res.status === 429 ? 429 : res.status === 404 ? 404 : 502,
+        [401, 403].includes(res.status) ? "bad_key" : undefined,
       );
     const data = await res.json();
     requireData(

@@ -235,7 +235,7 @@ export function priceOptions(data, now = Date.now()) {
 }
 
 export function priceLabel(quote, status) {
-  if (!quote) return "Catalogue estimate";
+  if (!quote) return "Estimated · catalogue rate";
   return (
     (status === "cached" ? "Cached" : "Live") +
     " Agmarknet wholesale · ₹" +
@@ -245,6 +245,7 @@ export function priceLabel(quote, status) {
     " · " +
     quote.marketCount +
     (quote.marketCount === 1 ? " market" : " markets") +
-    (quote.unitAssumed ? " · assumes ₹/quintal" : "")
+    (quote.unitAssumed ? " · assumes ₹/quintal" : "") +
+    " · retail margin added"
   );
 }

@@ -3,28 +3,12 @@ import { useApp } from "./ui";
 import { festivals, weekCost, diffPlans } from "./adapt";
 import { Assistant, useAssistant } from "./Assistant.jsx";
 import { foods } from "./data";
-import { API_BASE } from "./services";
 import "./studio.css";
 
-async function request(path, body, token) {
-  const r = await fetch(API_BASE.replace(/\/$/, "") + path, {
-    method: body ? "POST" : "GET",
-    headers: {
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(9000),
-  });
-  if (!r.ok) throw Error("Service unavailable");
-  return r.json();
-}
 export function useStudio(plan, access) {
   const last = useRef(null);
   const [diff, setDiff] = useState(null);
   const assistant = useAssistant(plan, access);
-  const [remote, setRemote] = useState(false);
-  const [quantities, setQuantities] = useState({});
   useEffect(() => {
     const changes = diffPlans(last.current, plan);
     setDiff(
@@ -34,38 +18,15 @@ export function useStudio(plan, access) {
         : null,
     );
     last.current = plan;
-    if (!changes || changes.changes.length) setQuantities({});
   }, [plan]);
   return {
     diff,
     ...assistant,
-    remote,
-    setRemote,
-    quantities,
-    setQuantities,
   };
 }
 export function Studio() {
-  const {
-    plan,
-    options,
-    basePlan,
-    demo,
-    safety,
-    setOptions,
-    results,
-    diff,
-    remote,
-    setRemote,
-    profile,
-    numbers,
-    days,
-    swaps,
-  } = useApp();
-  const [cloud, setCloud] = useState("");
+  const { plan, options, safety, setOptions, results, diff } = useApp();
   const [amount, setAmount] = useState(String(options.budget || ""));
-  const current = useRef(plan);
-  current.current = plan;
   const { budget, festival, exclude, prices } = options;
   const ready = !!plan.length;
   function update(p) {
@@ -76,45 +37,7 @@ export function Studio() {
       update({ exclude: [...exclude, x] });
   }
   const sum = weekCost(plan);
-  async function verify() {
-    setCloud("Checking…");
-    try {
-      const r = await request("/plan", {
-        profile: {
-          goal: profile.goal,
-          diet: profile.diet,
-          health:
-            profile.health &&
-            Object.fromEntries(
-              Object.entries(profile.health).filter(
-                ([k]) => !["medications", "supplements"].includes(k),
-              ),
-            ),
-        },
-        values: numbers,
-        days,
-        options: {
-          ...options,
-          nutrition: undefined,
-          nutritionFoods: Object.keys(options.nutrition ?? {}),
-        },
-        confirmed: true,
-        swaps,
-      });
-      if (current.current !== plan) return;
-      setCloud(
-        JSON.stringify(r.plan) === JSON.stringify(basePlan)
-          ? plan === basePlan
-            ? "API plan matches all seven days."
-            : "Base plan verified. Recipe swaps are local."
-          : "Plan mismatch. Using local rules.",
-      );
-    } catch {
-      setCloud("API unavailable. Local plan retained.");
-    }
-  }
   useEffect(() => {
-    setCloud("");
     setAmount(String(options.budget || ""));
   }, [plan]);
   return (
@@ -242,28 +165,6 @@ export function Studio() {
               {x.from} → {x.to}
             </div>
           ))}
-        </details>
-      )}
-      {API_BASE && (
-        <details>
-          <summary>Connected demo</summary>
-          <label>
-            <input
-              type="checkbox"
-              checked={remote}
-              onChange={(e) => setRemote(e.target.checked)}
-            />{" "}
-            Enable API for fictional data only
-          </label>
-          <p>
-            Checking the plan sends confirmed values, ranges, restrictions,
-            health conditions, life stage, movement limitations and food
-            preferences and weather once.
-          </p>
-          {remote && ready && demo && (
-            <button onClick={verify}>Check plan with API</button>
-          )}{" "}
-          {cloud}
         </details>
       )}
     </section>

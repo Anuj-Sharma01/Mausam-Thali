@@ -49,13 +49,13 @@ export function substituteRules({
             " is a safe choice from the same food group as " +
             food +
             (have.length ? ", and it is in your pantry." : "."),
-          source: "rules",
+          source: "fallback-rules",
         }
       : {
           substitute: null,
           recipe: null,
           reason: "No safe substitute for " + food + " is available.",
-          source: "rules",
+          source: "fallback-rules",
         },
   };
 }

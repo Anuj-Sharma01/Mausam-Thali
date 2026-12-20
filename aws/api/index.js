@@ -228,15 +228,18 @@ export async function route(event, store, model = converse, io = {}) {
       return send(200, await recipes(id, Number(q.page ?? 1), io));
     } catch (e) {
       const status = e instanceof FoodError ? e.status : 502;
+      const reason = e instanceof FoodError ? e.reason : undefined;
       console.warn(
         JSON.stringify({
           event: path === "/nutrition" ? "nutrition" : "recipe",
           status,
+          reason,
         }),
       );
       return send(status, {
         error:
           status === 404 ? "No verified match" : "Food service unavailable",
+        ...(reason && { reason }),
       });
     }
   }

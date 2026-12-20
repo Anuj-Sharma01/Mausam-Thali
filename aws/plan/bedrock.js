@@ -1,5 +1,6 @@
-// Nova 2 Lite through Converse. It has no structured outputs, so JSON comes back as a forced tool call.
-export const MODEL_ID = "global.amazon.nova-2-lite-v1:0";
+// Nova Lite through Converse. It has no structured outputs, so JSON comes back as a forced tool call.
+export const MODEL_ID = "amazon.nova-lite-v1:0";
+export const modelId = () => process.env.BEDROCK_MODEL_ID || MODEL_ID;
 
 let client;
 async function runtimeSend(payload, options) {
@@ -17,7 +18,7 @@ async function runtimeSend(payload, options) {
 export async function callTool(
   prompt,
   schema,
-  { send = runtimeSend, timeout = 4000 } = {},
+  { send = runtimeSend, timeout = 4000, onError } = {},
 ) {
   const abort = new AbortController();
   let timer;
@@ -25,7 +26,7 @@ export async function callTool(
     const result = await Promise.race([
       send(
         {
-          modelId: process.env.BEDROCK_MODEL_ID || MODEL_ID,
+          modelId: modelId(),
           messages: [{ role: "user", content: [{ text: prompt }] }],
           toolConfig: {
             tools: [
@@ -54,6 +55,7 @@ export async function callTool(
     return use?.toolUse.name === "answer" ? (use.toolUse.input ?? null) : null;
   } catch (error) {
     console.error("Bedrock call failed", error.name);
+    onError?.(error.name);
     return null;
   } finally {
     clearTimeout(timer);

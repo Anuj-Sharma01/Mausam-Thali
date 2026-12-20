@@ -1,3 +1,4 @@
+import { mealTotal } from "./pricing.js";
 import { kind } from "./conditions.js";
 import { foods } from "./data.js";
 
@@ -269,9 +270,9 @@ export function chooseMeal(
           " supplies protein and B12.";
   }
   const items = [...new Set([...base, ...extras])];
-  const cost = items.reduce(
-    (sum, x) => sum + Math.ceil((foods[x].price * gramsFor(x)) / 1000),
-    0,
+  const cost = mealTotal(
+    items.map((x) => Math.ceil((foods[x].price * gramsFor(x)) / 1000)),
+    key,
   );
   return { key, hour, label, name, why, items, cost, swap, ...forecast };
 }

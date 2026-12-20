@@ -16,7 +16,7 @@ export default function Dashboard({ feed, today, city }) {
         <h2 id="pdash">{city} now</h2>
         <span className="chip">
           {feed.source === "Sample"
-            ? "Offline · sample weather"
+            ? "Sample weather (live feed unavailable)"
             : feed.stale
               ? "Stale forecast"
               : "Live forecast"}

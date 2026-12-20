@@ -140,7 +140,7 @@ assert.equal(
   null,
 );
 assert.equal(perServing(recipe, {}), null);
-assert.equal(recipeCost(recipe, { Carrot: { rate: 20 } }).cost, 5);
+assert.equal(recipeCost(recipe, { Carrot: { rate: 20 } }).cost, 8);
 const days = atHour(sampleWeather(), "10", false, false);
 const profile = { diet: "Veg", goal: "General health" },
   values = [14, 40, 450, 90, 90, 2],
@@ -237,6 +237,7 @@ const bundle = await build({
 const dom = new JSDOM('<div id="root"></div>', {
   runScripts: "outside-only",
   pretendToBeVisual: true,
+  url: "https://app.invalid/",
 });
 const w = dom.window;
 w.scrollTo = () => {};
@@ -274,26 +275,26 @@ try {
   w.eval(bundle.output.find((o) => o.type === "chunk" && o.isEntry).code);
   await wait();
   assert.equal(browsing, 0);
-  await click("Report");
-  await click("In-range demo");
-  await click("Confirm values");
-  const name = () => w.document.querySelector(".meal h3").textContent;
+  await click("Continue as Guest");
+  await click("Skip and plan my meals");
+  await click("Show my plan");
+  const name = () => w.document.querySelector(".pmeal strong").textContent;
   const originalName = name();
   await click("Browse recipes");
   assert.equal(name(), originalName);
   assert.match(w.document.body.textContent, /Could not load data/);
   await click("Browse recipes");
-  const select = w.document.querySelector(".meal select");
+  const select = w.document.querySelector(".pmeal select");
   select.value = "23";
   select.dispatchEvent(new w.Event("change", { bubbles: true }));
   await wait();
   await click("Carrot");
   assert.match(w.document.body.textContent, /Protein 5 g/);
   await click("Swap in this recipe");
-  assert.equal(name(), detail.Recipe_title);
-  w.document.querySelector(".meal .swap").click();
+  assert.match(name(), new RegExp(detail.Recipe_title));
+  w.document.querySelector(".pmeal .swap").click();
   await wait();
-  assert.notEqual(name(), detail.Recipe_title);
+  assert.doesNotMatch(name(), new RegExp(detail.Recipe_title));
   assert.equal(browsing, 2);
   console.log(
     "PASS Connected React preview, offline retry, nutrition and recipe swap",

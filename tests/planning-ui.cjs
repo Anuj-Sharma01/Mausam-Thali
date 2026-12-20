@@ -1,13 +1,13 @@
-// Runs the built offline bundle at #planner in jsdom. Run `npm run build` first.
+// Runs the built offline bundle in jsdom: guest, general plan and planner views. Run `npm run build` first.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { JSDOM } = require("jsdom");
 
-async function open(hash) {
+async function open(query) {
   const dom = new JSDOM(fs.readFileSync("Mausam-Thali-Offline.html", "utf8"), {
     runScripts: "outside-only",
     pretendToBeVisual: true,
-    url: "file:///planner.html" + hash,
+    url: "https://app.invalid/" + query,
   });
   const w = dom.window;
   w.scrollTo = () => {};
@@ -53,39 +53,45 @@ async function open(hash) {
 }
 
 (async () => {
-  const main = await open("");
-  assert(main.$('a[href="#planner"]'));
-  assert(!main.$(".planner"));
-  main.dom.window.close();
-  console.log("PASS · Main app still loads and links to the planner");
-
-  const app = await open("#planner");
+  const app = await open("");
   const { w, $, all, text, click, button, set } = app;
+  const skip = async (city, restricted) => {
+    await click(button("Start"));
+    await click(button("Skip and plan my meals"));
+    await set($('select[name="city"]'), city);
+    if (restricted) await click($('input[name="restricted"]'));
+    await click(button("Show my plan"));
+  };
   try {
+    assert.match(text(), /Guest mode/);
+    assert.equal(button("Explore with fictional demo data"), undefined);
+    await click(button("Continue as Guest"));
+    assert.match(text(), /How would you like to start/);
+    await skip("Pune");
     assert(w.document.documentElement.dataset.scene);
     assert.match(text(), /Pune now/);
-    assert.match(text(), /Offline · sample weather/);
+    assert.match(text(), /Sample weather/);
     assert.match(text(), /Sunrise/);
-    assert.match(text(), /(\d+)\/\1 adversarial fixtures passed/);
-    assert.match(text(), /0 hard-constraint violations/);
-    console.log("PASS · Dashboard shows the city, readings and offline badge");
-
-    await click(button("Meals"));
     assert.match(text(), /Week planner/);
-    assert.match(text(), /Planned: This device/);
-    await click(button("Delhi"));
+    assert.match(text(), /Planned on this device/);
+    assert.match(text(), /General plan/);
+    assert.doesNotMatch(text(), /adversarial fixtures|Plan studio/);
+    console.log(
+      "PASS · Guest lands on sign-in and gets a labelled general plan",
+    );
+
+    await skip("Delhi");
     assert.match(text(), /What changed and why/);
     assert.match(text(), /City changed|less available in Delhi/);
     const options = () =>
       all('select[name="festival"] option').map((o) => o.value);
     assert(options().includes("lohri") && !options().includes("sankranti"));
-    await set($('select[name="report"]'), "inRange");
     await set($('select[name="festival"]'), "lohri");
     assert.match(text(), /Today’s snack/);
     await set($('input[name="budget"]'), "600");
     assert.match(text(), /Variety score \d+\/100/);
     await click(button("Substitute"));
-    assert.match(text(), /Rules/);
+    assert.match(text(), /Rules \(no AI\)/);
     assert.match(text(), /→/);
     console.log("PASS · Meals: city diff, festival, budget and substitute");
 
@@ -117,7 +123,7 @@ async function open(hash) {
     console.log("PASS · Undo restores the exact previous plan");
     await set($('input[name="budget"]'), "600");
 
-    await click(button("Exercise"));
+    await click(button("Move"));
     assert.match(text(), /Why this today/);
     assert.match(text(), /Warm-up/);
     console.log("PASS · Exercise view explains today's routine");
@@ -137,9 +143,8 @@ async function open(hash) {
     assert(!text().includes("Still to buy ≈ ₹" + total()));
     console.log("PASS · Shopping steppers, purchased ticks and totals");
 
-    await click($('input[name="restricted"]'));
+    await skip("Delhi", true);
     assert.match(text(), /Your plan is paused/);
-    await click(button("Meals"));
     assert(!text().includes("Week planner"));
     console.log("PASS · A health declaration pauses the planner");
   } finally {

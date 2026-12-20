@@ -1,7 +1,7 @@
+import { rateFor, mealTotal } from "../pricing.js";
 // Re-plan on live changes and explain the difference. Pure: the caller fetches weather, prices and safety.
 import { assess, buildPlan, classifyWeather } from "../planner.js";
 import { diffPlans } from "../adapt.js";
-import { foods } from "../data.js";
 import { gramsFor } from "../mealRules.js";
 import { eligible, evaluateHealth } from "../healthSafety.js";
 import { getCity } from "./cities.js";
@@ -15,7 +15,8 @@ const suppressedPlan = { plan: [], suppressed: true };
 // A lock keeps one dish on one date: what is cooked, not that day's weather or price.
 export const lockKey = (date, slot) => date + "|" + slot;
 export const lockOf = ({ name, items, why, ruleId, weights }) => ({
-  name,
+  // Recipe titles can exceed what the server accepts.
+  name: name.slice(0, 100),
   items,
   why,
   ruleId,
@@ -24,7 +25,7 @@ export const lockOf = ({ name, items, why, ruleId, weights }) => ({
 
 function relock(computed, dish, prices) {
   const { regional: _, weights: __, ...slot } = computed;
-  const rates = dish.items.map((n) => prices[n]?.rate ?? foods[n].price);
+  const rates = dish.items.map((n) => rateFor(prices, n));
   const costs = dish.items.map((n, i) =>
     Math.ceil((rates[i] * (dish.weights?.[i] ?? gramsFor(n))) / 1000),
   );
@@ -33,7 +34,7 @@ function relock(computed, dish, prices) {
     ...lockOf(dish),
     rates,
     costs,
-    cost: costs.reduce((a, b) => a + b, 0),
+    cost: mealTotal(costs, computed.key),
   };
 }
 
@@ -154,9 +155,8 @@ export function makePlan({
   };
 }
 
-const rate = (prices, n) => prices[n]?.rate ?? foods[n].price;
 const itemCost = (prices, n) =>
-  Math.ceil((rate(prices, n) * gramsFor(n)) / 1000);
+  Math.ceil((rateFor(prices, n) * gramsFor(n)) / 1000);
 const band = (aqi) => (aqi === null ? "none" : aqi > 100 ? "high" : "ok");
 const wet = (day) =>
   (day.hours ?? []).reduce(
@@ -295,11 +295,11 @@ export function replan({
       const message =
         n +
         " price " +
-        (rate(prices, n) > rate(oldPrices, n) ? "rose" : "fell") +
+        (rateFor(prices, n) > rateFor(oldPrices, n) ? "rose" : "fell") +
         " from ₹" +
-        rate(oldPrices, n) +
+        rateFor(oldPrices, n) +
         " to ₹" +
-        rate(prices, n) +
+        rateFor(prices, n) +
         "/kg";
       priced.set(n, message);
       triggers.push({ type: "price", message });

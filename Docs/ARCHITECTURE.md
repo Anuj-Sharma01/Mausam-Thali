@@ -16,31 +16,26 @@ Live site: https://mausam-thali.amplify.app/
 
 # 1. Workflow architecture
 
-## 1.1 First visit: guest first
-
-The app opens empty. Nothing is planned until values are entered and confirmed, or the fictional demo is chosen.
+## 1.1 First visit
 
 ```mermaid
 flowchart TD
-  A["First visit: empty profile and report"] --> B{"Choose"}
-  B -->|"Set up my profile"| C["Enter profile and lab values"]
-  B -->|"Explore with fictional demo data"| D["Load fictional profile and report"]
-  B -->|"Account screen: Continue as Guest"| A
-  C --> E["Review and confirm"]
-  D --> F["Plan built in the browser"]
-  E --> F
-  F --> G["State lives in this tab only"]
-  B -->|"Account screen: Sign in / Create account"| H["Cognito Managed Login v2: code flow with PKCE"]
-  H --> I["New signed-in session: guest data is not transferred"]
-  I --> J{"Consent: history, reports, AI (all off)"}
-  J -->|"history on, then Save"| K[("AccountData: chosen profile fields and confirmed measurements")]
+  A["Sign-in screen"] -->|"Continue as Guest"| C{"How would you like to start?"}
+  A -->|"Sign in: Cognito Managed Login, PKCE"| C
+  C -->|"A"| R["Blood report: upload or type, then confirm"]
+  C -->|"B"| P["Health details and preferences"]
+  C -->|"C"| G["Diet, city, foods to avoid, condition tick"]
+  R --> PL["One planner"]
+  P --> PL
+  G --> PL
 ```
 
-- Tokens are held in memory. Only the short-lived PKCE state uses `sessionStorage`. A reload ends the signed-in session.
-- Nothing is synced automatically. A profile or a measurement record is written only when the user presses Save.
-- Signed-in users can delete one record, the profile, or all application data.
+- Sign-in tokens are kept in `sessionStorage`: a reload keeps the session, closing the tab ends it. Expired access tokens are renewed with the refresh token.
+- What a guest typed is carried through the sign-in redirect and saved to the account only after they agree.
+- With no report values the plan is labelled **General plan**. Partial or unconfirmed values, serious values and declared restrictions that pause planning still give no plan.
+- Guest data does not survive a reload.
 
-## 1.2 Weather-aware planning (3-city planner, `/#planner`)
+## 1.2 Weather-aware planning
 
 ```mermaid
 flowchart TD
@@ -69,7 +64,8 @@ flowchart TD
 - If the weather API fails, the browser tries Open-Meteo directly, then clearly labelled sample data. If `/plan` fails, the same rules run on the device.
 - `POST /plan/substitute` follows the same pattern: rules pick the safe candidates, the model may only choose among them.
 - Undo goes back one step within a city, and is refused if it would break a current restriction. Locks and Undo are not kept across a reload.
-- The main app (home page) builds its plan in the browser and offers meal swaps; Plan studio can check it against the main stack's `POST /plan`.
+- The app sends the profile, health restrictions (never medicines or supplements) and report values to `POST /plan`. A profile that pauses planning is never sent.
+- Recipes are a per-meal swap applied in the browser. The main stack's `POST /plan` is no longer called by the app.
 
 ## 1.3 Safety and verification
 
@@ -226,5 +222,5 @@ DynamoDB removes expired items late, so the code also checks expiry where freshn
 ## Known limits
 
 - The public planning routes have no login; throttling is the only brake on abuse.
-- If Bedrock starts answering, the planner labels it "Nova 2 Lite" (`nova-2-lite` in responses) although the deployed model is Nova Lite. The label needs renaming.
-- The planner views use demo inputs and one health-restriction checkbox, not the main app's report and health screens.
+- `/plan` answers carry `source` (`model` or `fallback-rules`), with `modelId` or `modelError`.
+- Live mandi prices cover Pune only, and the retail markup and staples allowance are assumptions.

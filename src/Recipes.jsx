@@ -4,6 +4,13 @@ import { useApp } from "./ui";
 import { API_BASE } from "./services";
 import { perServing, recipeCost, restriction } from "./recipePlan";
 
+const PROBLEMS = {
+  noKey: "Recipe service is not set up: no API key on the server.",
+  badKey: "The recipe provider rejected our API key.",
+  limit: "Request limit reached. Try later.",
+  none: "No verified match.",
+  down: "Recipe provider is unavailable. Try later.",
+};
 export function createBrowser(request = globalThis.fetch) {
   const session = new Map();
   return function read(path) {
@@ -13,14 +20,20 @@ export function createBrowser(request = globalThis.fetch) {
         cache: "no-store",
       })
         .then(async (r) => {
-          if (!r.ok)
+          if (!r.ok) {
+            const { reason } = await r.json().catch(() => ({}));
             throw Error(
-              r.status === 429
-                ? "Request limit reached. Try later."
-                : r.status === 404
-                  ? "No verified match."
-                  : "Service unavailable.",
+              reason === "no_key"
+                ? PROBLEMS.noKey
+                : reason === "bad_key"
+                  ? PROBLEMS.badKey
+                  : r.status === 429
+                    ? PROBLEMS.limit
+                    : r.status === 404
+                      ? PROBLEMS.none
+                      : PROBLEMS.down,
             );
+          }
           const data = await r.json();
           if (
             path.startsWith("/recipes?")
@@ -89,10 +102,8 @@ export function Recipes({ meal, slot }) {
       set(await readFood(path));
     } catch (e) {
       setError(
-        ["Request limit reached. Try later.", "No verified match."].includes(
-          e.message,
-        )
-          ? e.message
+        Object.values(PROBLEMS).includes(e.message)
+          ? e.message + " Your plan is unchanged."
           : "Could not load data. Your plan is unchanged.",
       );
     } finally {

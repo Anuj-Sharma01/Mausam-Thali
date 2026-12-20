@@ -1,3 +1,4 @@
+import { rateFor, mealTotal } from "../pricing.js";
 // Festival Mode menus. One small treat replaces today's snack.
 import { festivals as core } from "../adapt.js";
 import { foods } from "../data.js";
@@ -72,7 +73,7 @@ export function applyFestival(
     return skip(menu.name + " contains an excluded ingredient.");
   const items = [...menu.items];
   const costs = items.map((n) =>
-    Math.ceil(((prices[n]?.rate ?? foods[n].price) * gramsFor(n)) / 1000),
+    Math.ceil((rateFor(prices, n) * gramsFor(n)) / 1000),
   );
   const { regional: _, ...snack } = plan[0].meals[2];
   const meals = [...plan[0].meals];
@@ -81,9 +82,9 @@ export function applyFestival(
     name: menu.name,
     items,
     costs,
-    cost: costs.reduce((a, b) => a + b, 0),
+    cost: mealTotal(costs, snack.key),
     ...(snack.rates && {
-      rates: items.map((n) => prices[n]?.rate ?? foods[n].price),
+      rates: items.map((n) => rateFor(prices, n)),
     }),
     why: "Your festival choice · Share a small serving with family.",
     ruleId: "festival." + id,
@@ -97,7 +98,7 @@ export function applyFestival(
       reason: menu.label + " treat for today's snack.",
       day: 0,
       slot: meals[2].key,
-      source: made ? "nova-2-lite" : "fallback-rules",
+      source: made ? "model" : "fallback-rules",
       ...(made && {
         recipe: {
           ingredients: made.ingredients,
