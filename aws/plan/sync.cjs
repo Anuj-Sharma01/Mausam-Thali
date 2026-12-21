@@ -6,6 +6,7 @@ const path = require("node:path");
 const same = (file) => [file, file];
 const files = [
   ...[
+    "bedrockClient.js",
     "planner.js",
     "pricing.js",
     "healthSafety.js",

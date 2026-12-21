@@ -31,7 +31,11 @@ export async function providerJson(
   let key;
   try {
     key = (await secrets(field))[field];
-  } catch {
+  } catch (e) {
+    // Say why: an unreadable or malformed secret looks the same as a missing key to callers.
+    console.warn(
+      JSON.stringify({ event: "food", stage: "credentials", error: e.message }),
+    );
     throw new FoodError(503, "no_key");
   }
   if (typeof key !== "string" || !key.trim())
@@ -41,6 +45,14 @@ export async function providerJson(
       ? { "X-Api-Key": key }
       : { Authorization: "Bearer " + key };
     const res = await request(url, { headers, redirect: "error", signal });
+    if (!res.ok)
+      console.warn(
+        JSON.stringify({
+          event: "food",
+          stage: "provider",
+          status: res.status,
+        }),
+      );
     if (!res.ok)
       throw new FoodError(
         res.status === 429 ? 429 : res.status === 404 ? 404 : 502,

@@ -5,11 +5,11 @@ State on 2026-12-20: the planning stack answers at `https://9u1ao8c42c.execute-a
 ## Before you deploy
 
 - **The API has no login.** `/weather`, `/plan` and `/plan/substitute` are public. `/plan` can call Bedrock, which costs money. The stack limits it to 5 requests a second (burst 10). Set an AWS Budgets alert first, and delete the stack when the demo is over (`sam delete --stack-name mausam-thali-planning --region ap-south-1`).
-- Nova Lite (`amazon.nova-lite-v1:0`) runs in us-east-1: requests are processed outside India. No health values are sent to the model.
+- The model is `apac.amazon.nova-micro-v1:0`, called from ap-south-1 and possibly served elsewhere in APAC. No health values are sent to it.
 - **Deploy both stacks before rebuilding the site.** An old planner rejects general (no report) plans, and the app then plans on the device.
-- For the main stack pass `ModelId=amazon.nova-lite-v1:0 BedrockRegion=us-east-1` explicitly: an existing stack keeps its previous parameter values.
+- For the main stack pass `InferenceProfileId=apac.amazon.nova-micro-v1:0 ModelId= BedrockRegion=ap-south-1`: an existing stack keeps its previous parameter values. Both stacks take `BedrockRoleArn` and `BedrockExternalId`.
 - Put `MANDI_KEY`, `USDA_API_KEY` and `FOODOSCOPE_API_KEY` in the secret `mausam-thali/api-keys`.
-- You need AWS CLI v2 and SAM CLI, signed in (`aws sts get-caller-identity`), and access to Amazon Nova Lite in the Bedrock console.
+- You need SAM CLI and AWS credentials. The role's trust policy must name both Lambda execution roles.
 
 ## Deploy the backend (ap-south-1)
 
@@ -28,7 +28,7 @@ sam deploy --guided --stack-name mausam-thali-planning --region ap-south-1
 | --- | --- |
 | `WebOrigin` | The exact site origin, such as `https://main.d123.amplifyapp.com`, no trailing slash. The default is `http://localhost:5173`. |
 | `PricesApiUrl` | The main stack's `ApiBase`, which serves `GET /prices`. Empty means estimates. |
-| `BedrockModelId` | Keep `amazon.nova-lite-v1:0`. It sets the Lambda's `BEDROCK_MODEL_ID`. |
+| `BedrockModelId` | Keep `apac.amazon.nova-micro-v1:0`. It sets the Lambda's `BEDROCK_MODEL_ID`. |
 
 ## Smoke checks
 

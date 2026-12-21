@@ -95,6 +95,24 @@ async function open(query) {
     assert.match(text(), /→/);
     console.log("PASS · Meals: city diff, festival, budget and substitute");
 
+    // Swap changes the displayed dish, ingredients or cost, and cycles back after three swaps.
+    const lunch = () => all(".pmeal")[1];
+    const shown = () =>
+      lunch().querySelector("strong").textContent +
+      lunch().querySelector("small").textContent;
+    const original = shown();
+    const seen = new Set([original]);
+    for (let i = 0; i < 2; i++) {
+      await click(lunch().querySelector("button.swap"));
+      seen.add(shown());
+    }
+    assert(seen.size > 1, "Swap changed nothing");
+    await click(lunch().querySelector("button.swap"));
+    assert.equal(shown(), original);
+    console.log(
+      "PASS · Swap changes the meal and cycles through three options",
+    );
+
     // A locked dinner survives a budget change.
     const dinner = () => all(".pmeal")[3];
     const dish = () => dinner().querySelector("strong").textContent;

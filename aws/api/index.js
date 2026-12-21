@@ -236,6 +236,14 @@ export async function route(event, store, model = converse, io = {}) {
           reason,
         }),
       );
+      // Nutrition is supporting evidence: when the provider fails, say so with a 200 and no values.
+      if (path === "/nutrition" && status !== 404)
+        return send(200, {
+          status: "unavailable",
+          reason:
+            reason ?? (status === 429 ? "rate_limited" : "provider_error"),
+          nutrients: null,
+        });
       return send(status, {
         error:
           status === 404 ? "No verified match" : "Food service unavailable",

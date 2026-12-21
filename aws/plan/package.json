@@ -1,1 +1,1 @@
-{"name":"mausam-plan","version":"1.0.0","private":true,"type":"module"}
+{"name":"mausam-plan","version":"1.0.0","private":true,"type":"module","dependencies":{"@aws-sdk/client-sts":"^3.1194.0"}}

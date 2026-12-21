@@ -263,3 +263,61 @@ const nutrientAnswer = (unit, expiresAt = Date.now() + 60000) =>
 assert.match(nutrientAnswer("mg"), /1 mg/);
 assert.match(nutrientAnswer("g"), /No verified/);
 assert.match(nutrientAnswer("mg", Date.now() - 1), /No verified/);
+
+// Cross-account client: assume once, reuse, renew near expiry; no role means no STS.
+{
+  const { createBedrockClient } = await import("../src/bedrockClient.js");
+  let time = 0,
+    assumed = [],
+    fail = false;
+  const runtime = async () => ({
+    BedrockRuntimeClient: class {
+      constructor(options) {
+        this.options = options;
+      }
+    },
+    ConverseCommand: class {},
+  });
+  const sts = async () => ({
+    AssumeRoleCommand: class {
+      constructor(input) {
+        this.input = input;
+      }
+    },
+    STSClient: class {
+      async send({ input }) {
+        if (fail) throw Error("AccessDenied");
+        assumed.push(input);
+        return {
+          Credentials: {
+            AccessKeyId: "a" + assumed.length,
+            SecretAccessKey: "s",
+            SessionToken: "t",
+            Expiration: new Date(time + 3600000),
+          },
+        };
+      }
+    },
+  });
+  const env = { BEDROCK_ROLE_ARN: "role", BEDROCK_EXTERNAL_ID: "external" };
+  const connect = createBedrockClient({ env, now: () => time, runtime, sts });
+  fail = true;
+  await assert.rejects(connect());
+  fail = false;
+  const [one, two] = await Promise.all([connect(), connect()]);
+  assert.equal(one, two);
+  assert.equal(assumed.length, 1);
+  assert.equal(assumed[0].ExternalId, "external");
+  assert.equal(one.client.options.maxAttempts, 1);
+  time = 54 * 60000;
+  assert.equal(await connect(), one);
+  time = 56 * 60000;
+  assert.equal((await connect()).client.options.credentials.accessKeyId, "a2");
+  const local = createBedrockClient({
+    env: {},
+    runtime,
+    sts: () => assert.fail("no STS without a role"),
+  });
+  assert.equal((await local()).client.options.credentials, undefined);
+  console.log("PASS cross-account Bedrock credentials and renewal");
+}

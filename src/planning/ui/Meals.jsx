@@ -14,7 +14,7 @@ export const parsePantry = (text) =>
     .flatMap((x) => names.filter((n) => n.toLowerCase() === x));
 
 export const modelBadge = (x) =>
-  x.source === "model" ? "AI · Nova Lite" : "Rules (no AI)";
+  x.source === "model" ? "AI · Nova Micro" : "Rules (no AI)";
 
 function Substitute({ settings, city, safety, plan }) {
   const used = [

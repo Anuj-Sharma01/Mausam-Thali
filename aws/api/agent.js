@@ -12,18 +12,16 @@ import {
   toolSpecs,
 } from "./core/assistantPolicy.js";
 import { refusals } from "./core/guard.js";
+import { createBedrockClient } from "./core/bedrockClient.js";
+
+const connect = createBedrockClient();
 
 export async function converse({ category, input }, send) {
   if (!validInput(category, input)) throw Error("Invalid tool input");
   const modelId = process.env.INFERENCE_PROFILE_ID || process.env.MODEL_ID;
   if (!send) {
     if (!modelId) throw Error("Unconfigured");
-    const { BedrockRuntimeClient, ConverseCommand } =
-      await import("@aws-sdk/client-bedrock-runtime");
-    const client = new BedrockRuntimeClient({
-      region: process.env.BEDROCK_REGION || "ap-south-1",
-      maxAttempts: 1,
-    });
+    const { client, ConverseCommand } = await connect();
     send = (payload) =>
       client.send(new ConverseCommand(payload), {
         abortSignal: AbortSignal.timeout(4500),
@@ -169,9 +167,13 @@ export async function agentRoute(
         if (validCall(request, result) && permitted(category, state)) {
           call = result;
           row = decision(category, "bedrock");
-        } else row = decision(category, "unavailable", "invalid");
+        } else {
+          console.warn("Bedrock answer rejected");
+          row = decision(category, "unavailable", "invalid");
+        }
       }
-    } catch {
+    } catch (error) {
+      console.error("Bedrock call failed", error.name);
       row = decision(category, "unavailable", "unavailable");
     }
   let saved = false;

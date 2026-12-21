@@ -195,10 +195,11 @@ try {
     ],
   ]) {
     assert.equal((await get("/recipes", {}, mock)).status, status);
-    assert.equal(
-      (await get("/nutrition", { food: "Spinach" }, mock)).status,
-      status,
-    );
+    // Nutrition reports a provider failure as a labelled 200 with no values.
+    const n = await get("/nutrition", { food: "Spinach" }, mock);
+    assert.equal(n.status, "unavailable");
+    assert.equal(n.nutrients, null);
+    assert.ok(n.reason);
   }
   assert.equal(
     (

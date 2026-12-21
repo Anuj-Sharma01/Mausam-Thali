@@ -38,6 +38,14 @@ Parameters:
     Type: CommaDelimitedList
     Default: ''
     AllowedPattern: '^$|^arn:aws:bedrock:[a-z0-9-]+::foundation-model/[A-Za-z0-9.:-]+$'
+  BedrockRoleArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$'
+    Description: Role in another account that may invoke the model. Empty means this account.
+  BedrockExternalId:
+    Type: String
+    Default: ''
   AssistantIssuer:
     Type: String
     Default: ''
@@ -68,6 +76,17 @@ Conditions:
   DirectModel: !And
     - !Not [!Condition UseProfile]
     - !Not [!Equals [!Ref ModelId, '']]
+  UseBedrockRole: !Not [!Equals [!Ref BedrockRoleArn, '']]
+  # With a cross-account role, this account needs no model permissions of its own.
+  LocalDirectModel: !And
+    - !Condition DirectModel
+    - !Not [!Condition UseBedrockRole]
+  LocalProfile: !And
+    - !Condition UseProfile
+    - !Not [!Condition UseBedrockRole]
+  LocalProfileModels: !And
+    - !Condition LocalProfile
+    - !Not [!Equals [!Join ['', !Ref ProfileModelArns], '']]
   AccountEnabled: !And
     - !Not [!Equals [!Ref AssistantIssuer, '']]
     - !Not [!Equals [!Ref AssistantAudience, '']]
@@ -326,6 +345,8 @@ Resources:
           APP_TABLE: !Ref DemoData
           ASSISTANT_ISSUER: !If [AccountEnabled, !Ref AssistantIssuer, '']
           BEDROCK_REGION: !Ref BedrockRegion
+          BEDROCK_ROLE_ARN: !Ref BedrockRoleArn
+          BEDROCK_EXTERNAL_ID: !Ref BedrockExternalId
           INFERENCE_PROFILE_ID: !Ref InferenceProfileId
           MODEL_ID: !Ref ModelId
           SECRET_ID: !Ref ApiSecretName
@@ -362,25 +383,31 @@ Resources:
                     dynamodb:LeadingKeys: ['audit#*']
               - !Ref AWS::NoValue
             - !If
-              - DirectModel
+              - LocalDirectModel
               - Effect: Allow
                 Action: bedrock:InvokeModel
                 Resource: !Sub 'arn:${AWS::Partition}:bedrock:${BedrockRegion}::foundation-model/${ModelId}'
               - !Ref AWS::NoValue
             - !If
-              - UseProfile
+              - LocalProfile
               - Effect: Allow
                 Action: bedrock:InvokeModel
                 Resource: !Sub 'arn:${AWS::Partition}:bedrock:${BedrockRegion}:${AWS::AccountId}:inference-profile/${InferenceProfileId}'
               - !Ref AWS::NoValue
             - !If
-              - UseProfile
+              - LocalProfileModels
               - Effect: Allow
                 Action: bedrock:InvokeModel
                 Resource: !Ref ProfileModelArns
                 Condition:
                   ArnEquals:
                     bedrock:InferenceProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:${BedrockRegion}:${AWS::AccountId}:inference-profile/${InferenceProfileId}'
+              - !Ref AWS::NoValue
+            - !If
+              - UseBedrockRole
+              - Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Ref BedrockRoleArn
               - !Ref AWS::NoValue
       Events:
         Plan:

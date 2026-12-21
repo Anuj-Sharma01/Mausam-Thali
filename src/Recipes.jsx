@@ -35,6 +35,7 @@ export function createBrowser(request = globalThis.fetch) {
             );
           }
           const data = await r.json();
+          if (data?.status === "unavailable") throw Error(PROBLEMS.down);
           if (
             path.startsWith("/recipes?")
               ? !Array.isArray(data?.items)

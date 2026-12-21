@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 fs.mkdirSync("aws/api/core", { recursive: true });
 for (const file of [
+  "bedrockClient.js",
   "planner.js",
   "pricing.js",
   "healthSafety.js",

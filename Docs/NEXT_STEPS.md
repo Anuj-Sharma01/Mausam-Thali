@@ -59,3 +59,17 @@
 - [ ] On the live site: sign up, reload, wait past 30 minutes, sign out
 - [ ] Check the 50% retail markup and ₹5 staples figures against local shop prices
 - [ ] Confirm Foodoscope accepts the `Bearer` header once a key exists
+
+## Bedrock role (2026-12-21)
+
+- [ ] Amla: the trust policy of `arn:aws:iam::926827998209:role/MausamThaliBedrockRole` must allow these principals with `sts:ExternalId` = `mausam-thali-bedrock-2026`:
+  - `arn:aws:iam::513774290365:role/mausam-thali-planning-PlanFunctionRole-9cQQu5BZS322`
+  - `arn:aws:iam::513774290365:role/mausam-winter-demo-PlannerRole-XVzdBPcSZUpd`
+- [ ] Then re-test `/plan`, `/plan/substitute` and `/agent`. No redeploy is needed.
+- [ ] Set `PricesApiUrl` on the planning stack (empty now, so plan costs are estimates)
+- The AWS Support case for this account's Bedrock block is only needed if the cross-account route is dropped.
+
+- [ ] Retry USDA `/nutrition` later (upstream 400s on 2026-12-21). Then verify a Mint description (likely `Spearmint, fresh`) and add it to `aws/api/nutrition.js`.
+
+- [ ] Re-check `/prices` later in the day: Pune rows may appear in the data.gov.in feed
+- [ ] Find which AWS account hosts the Amplify app, to set `VITE_*` variables there

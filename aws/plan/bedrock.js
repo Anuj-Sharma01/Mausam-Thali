@@ -1,28 +1,25 @@
-// Nova Lite through Converse. It has no structured outputs, so JSON comes back as a forced tool call.
-export const MODEL_ID = "amazon.nova-lite-v1:0";
+import { createBedrockClient } from "./core/src/bedrockClient.js";
+// Nova Micro through Converse. It has no structured outputs, so JSON comes back as a forced tool call.
+export const MODEL_ID = "apac.amazon.nova-micro-v1:0";
 export const modelId = () => process.env.BEDROCK_MODEL_ID || MODEL_ID;
 
-let client;
-async function runtimeSend(payload, options) {
-  // AWS SDK v3 comes with the Lambda runtime.
-  const { BedrockRuntimeClient, ConverseCommand } =
-    await import("@aws-sdk/client-bedrock-runtime");
-  client ??= new BedrockRuntimeClient({
-    region: process.env.BEDROCK_REGION || undefined,
-    maxAttempts: 1,
-  });
-  return client.send(new ConverseCommand(payload), options);
-}
+const connect = createBedrockClient();
 
 // Returns the tool input, or null on any failure. The caller validates the contents.
 export async function callTool(
   prompt,
   schema,
-  { send = runtimeSend, timeout = 4000, onError } = {},
+  { send, timeout = 4000, onError } = {},
 ) {
   const abort = new AbortController();
   let timer;
   try {
+    // Credentials are fetched before the model timer starts.
+    if (!send) {
+      const { client, ConverseCommand } = await connect();
+      send = (payload, options) =>
+        client.send(new ConverseCommand(payload), options);
+    }
     const result = await Promise.race([
       send(
         {

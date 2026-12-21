@@ -216,3 +216,27 @@ Not run: Python browser tests (`tests/*.py`), any AWS deployment, the DynamoDB a
 | Bedrock | Wired; the account block means rules answer |
 | S3, Textract, ReportJobs, report Lambda | Declared only; off |
 | Duplicates | Two weather Lambdas, two Forecasts tables, two `POST /plan` |
+
+## Cross-account Bedrock wiring (2026-12-21)
+
+- `src/bedrockClient.js`: assumes `BEDROCK_ROLE_ARN` with the external ID, caches the client and renews it 5 minutes before expiry. Used by both Lambdas.
+- Model is `apac.amazon.nova-micro-v1:0` from ap-south-1. Both stacks deployed.
+- Main template skips its own Bedrock IAM statements when a role ARN is set, and no longer emits an empty resource list.
+- Shared files changed: `aws/api/agent.js`, `aws/api/package.json`, `aws/template.yaml`, `scripts/sync.cjs`, `src/planning/ui/Meals.jsx` (label), `tests/assistant.mjs`.
+- **Live model answers do not work yet.** `sts:AssumeRole` returns `AccessDenied` for both Lambda roles, so rules answer. Our role policies simulate as allowed.
+
+## Food API keys fixed (2026-12-21)
+
+- Cause of the 503s: the secret `mausam-thali/api-keys` was not valid JSON (unquoted keys), so every key read failed and showed as `no_key`. Rewritten as JSON; the previous text is `AWSPREVIOUS`.
+- `/recipes` now returns live Foodoscope data (Bearer header confirmed).
+- USDA FoodData Central answers HTTP 400 to every data request, even for `DEMO_KEY`, while the key is accepted (a wrong key gets 403). `/nutrition` therefore returns 200 `{"status":"unavailable","reason":"provider_error","nutrients":null}`, which `Recipes.jsx` shows as "provider is unavailable".
+- `Mint` has no exact USDA description in `aws/api/nutrition.js`, so it stays 404 until one is verified.
+- Provider and secret failures are now logged (`event":"food"`). Shared files: `aws/api/foodProvider.js`, `aws/api/index.js`, `src/Recipes.jsx`, `tests/recipes.mjs`.
+
+## Prices wired, swap tested (2026-12-21)
+
+- `PricesApiUrl` on `mausam-thali-planning` = the main API base URL (no `/prices`). Plans still show estimates: data.gov.in has no Pune rows today (9 Maharashtra rows, 240 in all), so `/prices` returns `no_usable_quotes`. The key and filters are fine.
+- USDA search still answers 400 for GET and POST alike (key accepted; even `DEMO_KEY` fails), so `nutrition.js` stays on GET and Mint stays 404.
+- `tests/planning-ui.cjs` now covers the Swap button: the meal changes and cycles after three swaps. The button reads "↻ Swap"; there is no "1/3" counter.
+- Main stack not redeployed: no code change since the last deploy.
+- Hosting: the repo has only `amplify.yml` (Gen 1 build), no `amplify.jsonc`. No Amplify app exists in this AWS account, so the site is hosted from another account.

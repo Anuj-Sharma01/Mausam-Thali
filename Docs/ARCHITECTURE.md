@@ -10,7 +10,7 @@ Live site: https://mausam-thali.amplify.app/
 | --- | --- |
 | Planning stack `mausam-thali-planning` (ap-south-1) | Deployed. `/weather` and `/plan` answered for Pune, Mumbai and Delhi, with CORS for the live site. |
 | Main stack `mausam-winter-demo` (ap-south-1) | Deployed. `/weather` and `/prices` answer, `/profile` refuses callers without a token, and the site build carries its Cognito settings. A full sign-up and sign-in was not tested for this document. |
-| Amazon Bedrock (Nova Lite, us-east-1) | **Wired, but no real model answer yet.** Calls fail with `ValidationException: Operation not allowed`, an account-level block, so the deployed planner answers with `fallback-rules`. |
+| Amazon Bedrock (Nova Micro APAC, ap-south-1) | **Wired through a second account's role, but no real model answer yet.** `sts:AssumeRole` returns `AccessDenied`, so both Lambdas answer with rules. |
 | Cloud report processing | Optional in the template. The live site build has no report API address. |
 | Live mandi prices | `/prices` currently returns catalogue estimates. |
 
@@ -50,7 +50,7 @@ flowchart TD
   F --> G{"Health and safety check"}
   G -->|"paused or invalid"| H["No personalised plan: review reasons shown"]
   G -->|"clear"| I["Season, region, diet and exclusion rules"]
-  I --> J{"Bedrock Nova Lite proposal"}
+  I --> J{"Bedrock Nova Micro proposal"}
   J -->|"passes every check"| K["Use seasonal produce and festival dish"]
   J -->|"error, timeout or unsafe"| L["fallback-rules"]
   K --> M["Seven-day plan, budget fit, movement, shopping list"]
@@ -123,7 +123,7 @@ flowchart TB
     COG["Cognito user pool: Essentials, Managed Login v2"]
     SM["Secrets Manager: provider keys"]
   end
-  NOVA["Amazon Bedrock Nova Lite, us-east-1"]
+  NOVA["Amazon Bedrock Nova Micro APAC, ap-south-1"]
   OM["Open-Meteo"]
   EXT["Agmarknet, USDA, Foodoscope"]
 
