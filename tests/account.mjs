@@ -8,6 +8,7 @@ import {
   authenticate,
   defaults,
   accessFor,
+  accountAction,
 } from "../src/accountAuth.js";
 import { snapshot, series, selectedProfile } from "../src/history.js";
 import { labs } from "../src/data.js";
@@ -325,3 +326,59 @@ await assert.rejects(
   ),
 );
 assert(cleared > before);
+
+// Header action: Log out when signed in, Sign in for a guest, nothing without accounts.
+assert.equal(accountAction({}, true), "Log out");
+assert.equal(accountAction({}, false), "Log out");
+assert.equal(accountAction(null, true), "Sign in");
+assert.equal(accountAction(null, false), null);
+
+// Log out revokes the refresh token, clears the stored user, blocks further calls and
+// ends the Cognito session through the hosted /logout endpoint.
+{
+  const calls = [];
+  const manager = {
+    async getUser() {
+      return {
+        access_token: "fictional-access",
+        expires_at: Math.floor(Date.now() / 1000) + 600,
+      };
+    },
+    async revokeTokens(types) {
+      calls.push(["revoke", types]);
+    },
+    async removeUser() {
+      calls.push(["removeUser"]);
+    },
+  };
+  const config = {
+    api: "https://api.invalid",
+    domain: "https://login.invalid",
+    client: "fictionalclient",
+    logout: "https://app.invalid/",
+  };
+  const request = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ...defaults }),
+  });
+  const active = await authenticate(manager, config, null, request);
+  const before = globalThis.location;
+  let redirect;
+  globalThis.location = { replace: (url) => (redirect = url) };
+  try {
+    await active.logout();
+  } finally {
+    globalThis.location = before;
+  }
+  assert.deepEqual(calls, [["revoke", ["refresh_token"]], ["removeUser"]]);
+  const target = new URL(redirect);
+  assert.equal(target.origin + target.pathname, "https://login.invalid/logout");
+  assert.equal(target.searchParams.get("client_id"), "fictionalclient");
+  assert.equal(target.searchParams.get("logout_uri"), "https://app.invalid/");
+  await assert.rejects(active.api("/consent"));
+  assert.throws(() => active.token());
+}
+console.log(
+  "PASS · Log out: header action, token revocation, session cleared, hosted logout",
+);

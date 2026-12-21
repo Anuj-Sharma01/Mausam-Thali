@@ -35,6 +35,7 @@ import { reviewReady } from "./reports/markers.js";
 import { assess, buildPlan } from "./planner";
 import { sample } from "./data";
 import { fmt } from "./shopping";
+import { accountAction } from "./accountAuth.js";
 import { API_BASE, sampleWeather } from "./services";
 import logo from "./assets/logo.svg";
 import "./styles.css";
@@ -688,13 +689,23 @@ function App({ onReset, account }) {
                 className="link accountLink"
                 onClick={() => setPage("Account")}
               >
-                {account.user
-                  ? "Account"
-                  : account.configured
-                    ? "Guest / Sign in"
-                    : "Guest"}{" "}
-                · {account.connected ? "Online" : "Offline"}
+                {account.user ? "Account" : "Guest"} ·{" "}
+                {account.connected ? "Online" : "Offline"}
               </button>
+              {accountAction(account.user, account.configured) && (
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={async () => {
+                    if (account.user) return account.leave(true);
+                    // Anything but a started redirect sends them to the Account page for the reason.
+                    const started = await account.login().catch(() => "");
+                    if (started !== "Opening sign-in…") setPage("Account");
+                  }}
+                >
+                  {accountAction(account.user, account.configured)}
+                </button>
+              )}
               {setup && (
                 <button className="chip" onClick={() => setPage("Report")}>
                   <Icon name="Report" size={16} />

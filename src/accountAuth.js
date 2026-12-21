@@ -207,6 +207,10 @@ export async function authenticate(
     throw Error("Sign-in could not be verified.");
   }
 }
+// What the header offers: Log out when signed in, Sign in for a guest, nothing without accounts.
+export function accountAction(user, configured) {
+  return user ? "Log out" : configured ? "Sign in" : null;
+}
 export function isConsent(data) {
   return (
     data &&

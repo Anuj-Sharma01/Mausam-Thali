@@ -253,3 +253,9 @@ The refactor had removed these old-app features. Compared with `5a6f620`:
 - **Shopping row layout:** `planning.css` scoped its inputs under `.planner`, which the unified app no longer has. The rules are now global, with a one-row grid (name, stepper, Have, price) that wraps on phones.
 - Still intentionally hidden (use `?dev=1`): preview hour, Simulate today, Plan studio, Evidence, demo data.
 - Shared files touched: `src/main.jsx`, `Meals.jsx`, `Exercise.jsx`, `Shopping.jsx`, `planning.css`, `tests/planning-ui.cjs`.
+
+## Log out (2026-12-21)
+
+- Header shows **Log out** when signed in and **Sign in** for a guest (nothing in builds without accounts). Account view: the old "Sign out" is now "Log out".
+- Log out revokes the refresh token, removes the stored user, remounts the app (clears in-memory state) and redirects through Cognito `/logout`, so the hosted session cookie ends too. Covered in `tests/account.mjs`.
+- The live app client allows logout to `https://mausam-thali.amplify.app/`. `http://localhost:5173/` is not listed, so hosted logout from a local build would show a Cognito error page; add it to `LogoutUrl` only if local sign-in is needed.

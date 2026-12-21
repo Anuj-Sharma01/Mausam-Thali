@@ -120,10 +120,10 @@ export function Account() {
                 Health History
               </button>
               <button onClick={() => leave(false)}>Clear local session</button>
-              <button onClick={() => leave(true)}>Sign out</button>
+              <button onClick={() => leave(true)}>Log out</button>
             </div>
             <small>
-              Clear local session removes this tab’s information. Sign out also
+              Clear local session removes this tab’s information. Log out also
               opens Cognito logout. Online access is required to end the hosted
               session.
             </small>
