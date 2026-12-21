@@ -2,7 +2,8 @@ import { useState } from "react";
 import { foods } from "../../data.js";
 import { allowedFestivals, festivalMenus } from "../festivals.js";
 import { lockKey } from "../replan.js";
-import { Recipes } from "../../Recipes.jsx";
+import MealCard from "./MealCard.jsx";
+import { Link } from "../../ui.jsx";
 import { ASSUMPTIONS } from "../../pricing.js";
 import { requestSubstitute } from "./api.js";
 
@@ -100,8 +101,7 @@ export default function Meals({
   safety,
   dev,
   onSwap,
-  day,
-  setDay,
+  hour,
   date,
   locks,
   toggleLock,
@@ -245,17 +245,8 @@ export default function Meals({
 
       <section className="card stack">
         <div className="row">
-          <h3>Week planner</h3>
-          <label className="pinline">
-            Day
-            <select value={day} onChange={(e) => setDay(+e.target.value)}>
-              {plan.map((_, i) => (
-                <option key={i} value={i}>
-                  {i === 0 ? "Today" : "Day " + (i + 1)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <h3>Today’s thali</h3>
+          <Link to="Week plan">View week</Link>
         </div>
         {released.length > 0 && (
           <ul role="status">
@@ -266,39 +257,24 @@ export default function Meals({
             ))}
           </ul>
         )}
-        {plan[day].meals.map((m, slot) => (
-          <article key={m.key} className="pmeal">
-            <strong>
-              {m.key} · {m.name}
-            </strong>
-            <span>≈ ₹{m.cost} estimated</span>
-            <small>{m.items.join(", ")}</small>
-            <small>{m.why}</small>
-            <button
-              type="button"
-              aria-pressed={lockKey(date, m.key) in locks}
-              aria-label={"Lock " + m.key + ": " + m.name}
-              onClick={() => toggleLock(m)}
-            >
-              {lockKey(date, m.key) in locks ? "Locked" : "Lock meal"}
-            </button>
-            {!m.ruleId.startsWith("festival.") &&
-              !(lockKey(date, m.key) in locks) && (
-                <button
-                  type="button"
-                  className="swap"
-                  aria-label={"Swap " + m.key}
-                  onClick={() => onSwap(day, slot)}
-                >
-                  ↻ Swap
-                </button>
-              )}
-            <Recipes
-              key={day + "-" + slot + "-" + m.name}
-              meal={m}
-              slot={day + "-" + slot}
-            />
-          </article>
+        {plan[0].meals.map((m, slot) => (
+          <MealCard
+            key={m.key}
+            m={m}
+            slot={slot}
+            day={0}
+            date={date}
+            locks={locks}
+            toggleLock={toggleLock}
+            onSwap={onSwap}
+            status={
+              slot === plan[0].meals.findIndex((x) => x.hour >= hour)
+                ? m.hour === hour
+                  ? "Now"
+                  : "Up next"
+                : ""
+            }
+          />
         ))}
         <small>{ASSUMPTIONS}</small>
       </section>

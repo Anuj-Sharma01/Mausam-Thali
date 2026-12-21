@@ -72,7 +72,7 @@ async function open(query) {
     assert.match(text(), /Pune now/);
     assert.match(text(), /Sample weather/);
     assert.match(text(), /Sunrise/);
-    assert.match(text(), /Week planner/);
+    assert.match(text(), /Today’s thali/);
     assert.match(text(), /Planned on this device/);
     assert.match(text(), /General plan/);
     assert.doesNotMatch(text(), /adversarial fixtures|Plan studio/);
@@ -99,7 +99,7 @@ async function open(query) {
     const lunch = () => all(".pmeal")[1];
     const shown = () =>
       lunch().querySelector("strong").textContent +
-      lunch().querySelector("small").textContent;
+      lunch().querySelector("details p").textContent;
     const original = shown();
     const seen = new Set([original]);
     for (let i = 0; i < 2; i++) {
@@ -111,6 +111,36 @@ async function open(query) {
     assert.equal(shown(), original);
     console.log(
       "PASS · Swap changes the meal and cycles through three options",
+    );
+    assert.match(lunch().textContent, /Swap\s*[123]\/3/);
+
+    // Week plan: seven days, each with its own meals, swap and ingredients.
+    await click(button("Week plan"));
+    const days = () => all(".days button");
+    assert.equal(days().length, 7);
+    assert.equal(all(".pmeal").length, 4);
+    const day1 = all(".pmeal strong").map((x) => x.textContent);
+    await click(days()[3]);
+    assert.equal(days()[3].getAttribute("aria-pressed"), "true");
+    assert.equal(all(".pmeal").length, 4);
+    assert.notDeepEqual(
+      all(".pmeal strong").map((x) => x.textContent),
+      day1,
+    );
+    assert.match(text(), /Download weekly plan/);
+    assert.match(text(), /°C ·/);
+    assert(
+      all(".pmeal details summary")[0].textContent.includes("Ingredients"),
+    );
+    const dish3 = () => all(".pmeal")[0].querySelector("details p").textContent;
+    const before3 = dish3();
+    for (let i = 0; i < 2 && dish3() === before3; i++)
+      await click(all(".pmeal")[0].querySelector("button.swap"));
+    assert.notEqual(dish3(), before3);
+    assert.match(text(), /Why this today/);
+    await click(button("Today"));
+    console.log(
+      "PASS · Week plan: 7 days, weather line, ingredients, swap and movement",
     );
 
     // A locked dinner survives a budget change.
@@ -142,6 +172,7 @@ async function open(query) {
     await set($('input[name="budget"]'), "600");
 
     await click(button("Move"));
+    assert.match(text(), /Routine library/);
     assert.match(text(), /Why this today/);
     assert.match(text(), /Warm-up/);
     console.log("PASS · Exercise view explains today's routine");

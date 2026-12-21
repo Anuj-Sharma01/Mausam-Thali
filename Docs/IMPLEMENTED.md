@@ -240,3 +240,16 @@ Not run: Python browser tests (`tests/*.py`), any AWS deployment, the DynamoDB a
 - `tests/planning-ui.cjs` now covers the Swap button: the meal changes and cycles after three swaps. The button reads "↻ Swap"; there is no "1/3" counter.
 - Main stack not redeployed: no code change since the last deploy.
 - Hosting: the repo has only `amplify.yml` (Gen 1 build), no `amplify.jsonc`. No Amplify app exists in this AWS account, so the site is hosted from another account.
+
+## Restored after the consumer refactor (2026-12-21)
+
+The refactor had removed these old-app features. Compared with `5a6f620`:
+
+- **Week plan** page and sidebar tab: 7-day strip, the chosen day's meals with hourly weather line, ingredients expander, recipes and nutrition, lock, `Swap n/3`, that day's movement, and Download weekly plan (`src/planning/ui/Week.jsx`).
+- **Meal cards** (`MealCard.jsx`) shared by Today and Week plan: illustration, weather and serving line, Now / Up next, ingredients with price, recipes, lock, swap counter.
+- **Today:** today's movement card and **Report highlights** with tips and "Who should I see?" (`Highlights.jsx`), plus "View week".
+- **Move:** the **Routine library** (outdoor routines held back in poor air or weather).
+- **Shopping:** Hindi and Marathi names, "x of y items bought" progress, Restore planned quantities.
+- **Shopping row layout:** `planning.css` scoped its inputs under `.planner`, which the unified app no longer has. The rules are now global, with a one-row grid (name, stepper, Have, price) that wraps on phones.
+- Still intentionally hidden (use `?dev=1`): preview hour, Simulate today, Plan studio, Evidence, demo data.
+- Shared files touched: `src/main.jsx`, `Meals.jsx`, `Exercise.jsx`, `Shopping.jsx`, `planning.css`, `tests/planning-ui.cjs`.

@@ -1,3 +1,4 @@
+import { foods } from "../../data.js";
 import { changeQuantity, shoppingList } from "../shoppingQuantities.js";
 import { priceLabel } from "../../services.js";
 import { downloadPlan } from "../../shopping.js";
@@ -18,6 +19,8 @@ export default function Shopping({
     purchased,
     prices: prices.prices,
   });
+  const items = list.groups.flatMap((g) => g.items);
+  const bought = items.filter((x) => x.purchased).length;
   const set = (change) => setCart((c) => ({ ...c, ...change }));
   const change = (item, how) =>
     set({
@@ -54,6 +57,19 @@ export default function Shopping({
             : "All prices are estimates. " + (prices.reason || "")}{" "}
           {ASSUMPTIONS}
         </small>
+        <progress
+          aria-label="Groceries collected"
+          max={items.length || 1}
+          value={bought}
+        />
+        <small>
+          {bought} of {items.length} items bought
+        </small>
+        {Object.keys(quantities).length > 0 && (
+          <button type="button" onClick={() => set({ quantities: {} })}>
+            Restore planned quantities
+          </button>
+        )}
         <button
           type="button"
           onClick={() => downloadPlan(plan, new Set(), source, quantities)}
@@ -78,7 +94,15 @@ export default function Shopping({
                     })
                   }
                 />
-                {item.name}
+                <span>
+                  {item.name}
+                  <br />
+                  <small lang="hi">{foods[item.name]?.hi}</small>
+                  {foods[item.name] &&
+                    foods[item.name].hi !== foods[item.name].mr && (
+                      <small lang="mr"> · {foods[item.name].mr}</small>
+                    )}
+                </span>
               </label>
               <span className="pstep">
                 <button
@@ -105,7 +129,7 @@ export default function Shopping({
                   +
                 </button>
               </span>
-              <label className="pinline">
+              <label className="pinline have">
                 Have (g)
                 <input
                   type="number"

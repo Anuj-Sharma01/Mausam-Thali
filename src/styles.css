@@ -707,6 +707,11 @@ footer {
   }
 }
 @media (max-width: 650px) {
+  /* Start stays in the desktop sidebar; the phone bar needs the room. */
+  nav button:first-child {
+    display: none;
+  }
+
   .land {
     mask-image: linear-gradient(transparent, #000 31%);
   }

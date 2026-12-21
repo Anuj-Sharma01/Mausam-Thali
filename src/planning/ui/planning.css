@@ -41,30 +41,63 @@
   margin: 0;
   font: bold 22px Georgia;
 }
-.planner .pinline {
+.pinline {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .pmeal {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 10px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
 }
-.pmeal small {
-  grid-column: 1 / -1;
+.pmeal img {
+  flex: none;
+  border-radius: 12px;
+}
+.pbody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 .pitem {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(150px, 1.5fr) auto auto minmax(84px, auto);
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 8px 16px;
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
-.planner .pitem input[type="number"] {
-  width: 84px;
+.pitem .pstep {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.pitem .pstep button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+.pitem input[type="number"] {
+  display: inline-block;
+  width: 76px;
+  min-height: 40px;
+}
+.pitem input[type="checkbox"] {
+  flex: none;
+}
+.pitem > span:last-child {
+  text-align: right;
+}
+@media (max-width: 640px) {
+  .pitem {
+    grid-template-columns: 1fr auto;
+  }
+  .pitem > .pinline:first-child {
+    grid-column: 1 / -1;
+  }
 }
 .planner progress {
   width: 100%;

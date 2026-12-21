@@ -11,7 +11,9 @@ import { loadWeather } from "./planning/ui/api.js";
 import { usePlanner } from "./planning/ui/usePlanner.js";
 import Dashboard from "./planning/ui/Dashboard.jsx";
 import Evidence from "./planning/ui/Evidence.jsx";
-import Exercise from "./planning/ui/Exercise.jsx";
+import Exercise, { RoutineLibrary } from "./planning/ui/Exercise.jsx";
+import Week from "./planning/ui/Week.jsx";
+import Highlights from "./planning/ui/Highlights.jsx";
 import Meals from "./planning/ui/Meals.jsx";
 import Shopping from "./planning/ui/Shopping.jsx";
 import "./planning/ui/planning.css";
@@ -40,7 +42,7 @@ import "./seasons.css";
 import WeatherCanvas from "./WeatherCanvas";
 import { useSeasons, SeasonPicker } from "./Seasons";
 const screens = { Report, Doctors, Profile, Start };
-const planPages = ["Today", "Shopping", "Move"];
+const planPages = ["Today", "Week plan", "Shopping", "Move"];
 const nav = ["Start", ...planPages, "Report", "Doctors", "Profile"];
 // Fictional values. They enter the app only through loadDemo.
 const fictional = {
@@ -479,7 +481,33 @@ function App({ onReset, account }) {
     setOptions((o) => ({ ...o, ...change }));
   }
   function planScreen() {
-    if (page === "Move") return <Exercise today={plan[0]} />;
+    if (page === "Move")
+      return (
+        <div className="stack">
+          <Exercise today={plan[0]} />
+          <RoutineLibrary
+            inside={plan[0].weather?.inside}
+            lowHemoglobin={results.byName.Hemoglobin === "Low"}
+          />
+        </div>
+      );
+    if (page === "Week plan")
+      return (
+        <Week
+          plan={plan}
+          day={day}
+          setDay={setDay}
+          date={days[day].date}
+          locks={planner.locks}
+          toggleLock={(meal) => planner.toggleLock(days[day].date, meal)}
+          onSwap={swap}
+          released={planner.released}
+          diet={profile.diet}
+          goal={profile.goal}
+          source={source}
+          quantities={cart.quantities}
+        />
+      );
     if (page === "Shopping")
       return (
         <Shopping
@@ -513,17 +541,17 @@ function App({ onReset, account }) {
                 onChange={(e) => setPreview(+e.target.value)}
               />
             </label>
-          <label>
-            Simulate today
-            <select
-              value={scenario}
-              onChange={(e) => setScenario(e.target.value)}
-            >
-              {["forecast", "cold", "rain", "hot", "smog"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
+            <label>
+              Simulate today
+              <select
+                value={scenario}
+                onChange={(e) => setScenario(e.target.value)}
+              >
+                {["forecast", "cold", "rain", "hot", "smog"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
           </div>
         )}
         <Meals
@@ -544,17 +572,18 @@ function App({ onReset, account }) {
           safety={safety}
           dev={DEV}
           onSwap={swap}
-          day={day}
-          setDay={setDay}
-          date={days[day].date}
+          hour={Number(hour)}
+          date={days[0].date}
           locks={planner.locks}
-          toggleLock={(meal) => planner.toggleLock(days[day].date, meal)}
+          toggleLock={(meal) => planner.toggleLock(days[0].date, meal)}
           released={planner.released}
           notice={planner.notice}
           canUndo={planner.canUndo}
           undoHint={planner.undoHint}
           onUndo={planner.undo}
         />
+        <Exercise today={plan[0]} />
+        <Highlights />
         {confirmed && <Assistant />}
         {DEV && (
           <>

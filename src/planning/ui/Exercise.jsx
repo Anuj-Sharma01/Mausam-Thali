@@ -1,3 +1,5 @@
+import { routines } from "../../data.js";
+
 export default function Exercise({ today }) {
   const [name, minutes, place, intensity, how] = today.routine;
   const advice = today.exercise;
@@ -28,6 +30,34 @@ export default function Exercise({ today }) {
         ))}
       </ul>
       <small>Stop if you feel pain, dizziness or breathlessness.</small>
+    </section>
+  );
+}
+
+// Every routine, with outdoor ones held back when air or weather is poor.
+export function RoutineLibrary({ inside, lowHemoglobin }) {
+  return (
+    <section className="card stack">
+      <h2>Routine library</h2>
+      <small>Explore options at your own pace.</small>
+      {routines.map(([name, min, loc, level, steps]) => (
+        <details className="strip" key={name}>
+          <summary>
+            {name}
+            <br />
+            <small>
+              {min} min · {level} · {loc}
+            </small>
+          </summary>
+          <p>
+            {inside && loc === "Outdoor"
+              ? "Unavailable with these weather or air quality conditions."
+              : lowHemoglobin && level !== "Easy"
+                ? "Stick to easy movement until reviewed."
+                : steps}
+          </p>
+        </details>
+      ))}
     </section>
   );
 }
